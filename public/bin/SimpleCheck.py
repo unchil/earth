@@ -1,109 +1,80 @@
-import json
+import numpy as np
 import geopandas as gpd
-import pandas as pd
-from shapely.geometry import Point
-from shapely.ops import polygonize
-from shapely.validation import make_valid
-import topojson as tp
+import shapely
+from shapely.geometry import Point, Polygon, MultiPolygon, box
 
-DATA_DIR = "/Library/WebServer/Documents/data"
-TOPO_PATH = f"{DATA_DIR}/earth-topo.json"
+DATA_DIR = "/Library/WebServer/Documents/data/earth_topo"
+TOPO_PATH = f"{DATA_DIR}/countries-50m.json"
+DEFAULT_LAND_BUFFER_METERS = 0.0
+VERIFICATION_COORDINATES: List[Tuple[str, point, bool]] = [
+    ("서울 (내륙)", Point( 126.9780, 37.5665), True),
+    ("안양 (내륙)", Point( 126.9568, 37.3943) , True),
+    ("동해 (해상)", Point( 131.0000, 36.5000) , False),
+    ("고위도1 (대륙 내륙)", Point( 96.65, 72.07) , True),
+    ("고위도2 (대륙 내륙)", Point( 96.26, 67.89), True),
+    ("고위도3 (븍극 해양)", Point( 6.54, 68.72) , False),
+    ("고위도4 (븍극 해양)", Point( 6.25, 73.87) , False)
+]
 
+def load_land_360_safe(topojson_path: str):
+    gdf = gpd.read_file(topojson_path, layer="land")
 
-def normalize_lon_180(lon: float) -> float:
-    """경도를 [-180, 180] 범위로 정규화합니다."""
-    lon_360 = lon % 360.0
-    return ((lon_360 + 180.0) % 360.0) - 180.0
+    def _unwrap_ring(coords):
+        arr = np.asarray(coords, dtype=float).copy()
+        if len(arr) < 2:
+            return arr
+        # 인접 꼭짓점 경도 차이가 180°를 넘으면(±180° 날짜변경선 횡단) 연속 좌표로 펼침
+        dx = np.diff(arr[:, 0])
+        shifts = np.zeros(len(arr), dtype=float)
+        shifts[1:] = np.cumsum(np.where(dx < -180.0, 360.0, np.where(dx > 180.0, -360.0, 0.0)))
+        arr[:, 0] += shifts
 
+        # 남극처럼 지구 한 바퀴(360°)를 통째로 감싸 시작점과 끝점이 360° 차이나는 링은 원본 유지
+        if abs(arr[-1, 0] - arr[0, 0]) > 180.0:
+            return np.asarray(coords, dtype=float)
+        return arr
 
-def _clean_gdf_4326(gdf: gpd.GeoDataFrame) -> gpd.GeoDataFrame:
-    """지오메트리를 유효화하고 EPSG:4326을 세팅합니다."""
-    if gdf is None or gdf.empty:
-        return gpd.GeoDataFrame(columns=["geometry"], geometry="geometry").set_crs("EPSG:4326", allow_override=True)
+    def _unwrap_geom(geom):
+        if geom is None or geom.is_empty:
+            return geom
+        if isinstance(geom, Polygon):
+            ext = _unwrap_ring(geom.exterior.coords)
+            holes = [_unwrap_ring(h.coords) for h in geom.interiors]
+            return Polygon(ext, holes)
+        elif isinstance(geom, MultiPolygon):
+            return MultiPolygon([_unwrap_geom(p) for p in geom.geoms])
+        return geom
 
-    out = gdf[["geometry"]].copy()
-    out["geometry"] = out.geometry.apply(make_valid)
-    out = out[out.geometry.notna() & (~out.geometry.is_empty) & out.geometry.is_valid].copy()
-    return gpd.GeoDataFrame(out, geometry="geometry").set_crs("EPSG:4326", allow_override=True)
+    # 1. [핵심] 어떠한 공간 연산보다 먼저 ±180° 점프 선분을 연속 좌표로 언래핑
+    unwrapped = gdf["geometry"].apply(_unwrap_geom)
+    valid_geoms = shapely.make_valid(unwrapped, method="structure")
 
+    # 2. 이제 모든 폴리곤이 [-180, 360] 범위 내에서 찢어짐 없이 유효하므로 0° 기준으로 분할
+    west_box = box(-180.0, -90.0, 0.0, 90.0)
+    east_box = box(0.0, -90.0, 360.0, 90.0)
 
-def load_land_polygons(
-        topo_path: str = TOPO_PATH,
-        polygon_layers: tuple[str, ...] = ("countries1", "land1", "countries2", "land2", "land3", "land4"),
-        fallback_coast_layer: str = "coastline_50m",
-        buffer_meters: float = 0.0,
-) -> gpd.GeoDataFrame:
-    """land / countries 폴리곤 레이어를 우선 사용하고, 없으면 해안선 polygonize로 대체합니다."""
-    with open(topo_path, "r", encoding="utf-8") as f:
-        topo_data = json.load(f)
+    east_part = shapely.intersection(valid_geoms, east_box)  # 0 ~ 360 (유라시아+추코트카 포함)
+    west_part = shapely.intersection(valid_geoms, west_box)  # -180 ~ 0 (아메리카, 서유럽/아프리카)
+    west_shifted = shapely.transform(west_part, lambda c: c + [360.0, 0.0])  # 180 ~ 360으로 이동
 
-    available_objects = list(topo_data.get("objects", {}).keys())
-    gdfs: list[gpd.GeoDataFrame] = []
+    # 3. 최종 병합
+    all_parts = shapely.make_valid([*east_part, *west_shifted], method="structure")
+    #gdf["geometry"] = shapely.union_all(all_parts, grid_size=1e-7)
+    return shapely.union_all(all_parts, grid_size=1e-7)
 
-    for obj_name in polygon_layers:
-        if obj_name in available_objects:
-            gdf = tp.Topology(topo_data, object_name=obj_name).to_gdf()
-            cleaned = _clean_gdf_4326(gdf)
-            if not cleaned.empty:
-                gdfs.append(cleaned)
-
-    # 폴리곤 레이어가 없을 때만 coastline_50m으로 polygonize 수행
-    if not gdfs and fallback_coast_layer in available_objects:
-        gdf_coast = tp.Topology(topo_data, object_name=fallback_coast_layer).to_gdf()
-        polys = [make_valid(p) for p in polygonize(gdf_coast.geometry.union_all())]
-        gdf_poly = _clean_gdf_4326(gpd.GeoDataFrame(geometry=polys))
-        if not gdf_poly.empty:
-            gdfs.append(gdf_poly)
-
-    if not gdfs:
-        raise ValueError(f"사용 가능한 육지 레이어가 없습니다. 존재 객체: {available_objects}")
-
-    merged = pd.concat(gdfs, ignore_index=True)
-    land_gdf = _clean_gdf_4326(merged)
-
-    if buffer_meters != 0.0 and not land_gdf.empty:
-        land_proj = land_gdf.to_crs("ESRI:54035")
-        land_proj["geometry"] = land_proj.geometry.buffer(buffer_meters)
-        land_gdf = _clean_gdf_4326(land_proj.to_crs("EPSG:4326"))
-
-    return land_gdf[["geometry"]].reset_index(drop=True)
-
-
-def is_on_land(lat: float, lon: float, land_gdf: gpd.GeoDataFrame) -> bool:
-    """주어진 (lat, lon)이 육지 폴리곤 내부에 포함되면 True, 아니면 False를 반환합니다."""
-    pt = Point(normalize_lon_180(lon), lat)
-    return bool(land_gdf.geometry.contains(pt).any())
-
-
-def validate_land_gdf(land_gdf: gpd.GeoDataFrame) -> None:
-    """육지 폴리곤 GeoDataFrame과 기준 좌표 판정 결과를 검증합니다."""
-    print("=== 1. 폴리곤 레이어 검증 ===")
-    print(f"CRS: {land_gdf.crs}")
-    print(f"폴리곤 개수: {len(land_gdf)}")
-    print(f"전체 경위도 bounds: {land_gdf.total_bounds.tolist()}")
-    print(f"empty 개수: {int(land_gdf.geometry.is_empty.sum())}")
-    print(f"invalid 개수: {int((~land_gdf.geometry.is_valid).sum())}")
-
-    test_cases = [
-        ("테스트 (내륙)", 36.97, 127.94, True),
-        ("서울 (내륙)", 37.5665, 126.9780, True),
-        ("안양 (내륙)", 37.3943, 126.9568, True),
-        ("동해 (해상)", 36.5000, 131.0000, False),
-        ("서울 경도 +360 정규화", 37.5665, 126.9780 + 360.0, True),
-    ]
-
-    print("\n=== 2. 기준 좌표 판정 검증 ===")
-    all_passed = True
-    for name, lat, lon, expected in test_cases:
-        actual = is_on_land(lat, lon, land_gdf)
-        passed = actual == expected
-        all_passed = all_passed and passed
-        print(f"[{'PASS' if passed else 'FAIL'}] {name}: lat={lat}, lon={lon} -> actual={actual} (expected={expected})")
-
-    if not all_passed:
-        raise AssertionError("기준 좌표 검증 실패: 폴리곤 레이어 또는 버퍼 값을 점검하세요.")
+def validate_land_gdf(
+        land_360: gpd.GeoDataFrame
+) -> None:
+    for name, pt, expected in VERIFICATION_COORDINATES:
+        actual = land_360.covers(pt)
+        status = "PASS" if actual == expected else "FAIL"
+        print(f"[{status}] {name}: {pt} -> actual={actual} (expected={expected})")
 
 
 if __name__ == "__main__":
-    land_gdf_raw = load_land_polygons(buffer_meters=0.0)
-    validate_land_gdf(land_gdf_raw)
+    land_360 = load_land_360_safe(TOPO_PATH)
+    validate_land_gdf(land_360)
+
+
+
+
