@@ -179,8 +179,8 @@
             if (cancel.requested) return null;
             log.time("building meshes");
             var o = topo.objects;
-            var coastLo = topojson.feature(topo, o.land1);
-            var coastHi = topojson.feature(topo, o.land2);
+            var coastLo = topojson.feature(topo, o.land2);
+            var coastHi = topojson.feature(topo, o.land1);
             var lakesLo = topojson.feature(topo, o.lakes_110m);
             var lakesHi = topojson.feature(topo, o.lakes_50m);
             log.timeEnd("building meshes");
