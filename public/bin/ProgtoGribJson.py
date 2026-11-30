@@ -41,7 +41,12 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("고위도1 (대륙 내륙)", Point( 96.65, 72.07) , True),
     ("고위도2 (대륙 내륙)", Point( 96.26, 67.89), True),
     ("고위도3 (븍극 해양)", Point( 6.54, 68.72) , False),
-    ("고위도4 (븍극 해양)", Point( 6.25, 73.87) , False)
+    ("고위도4 (븍극 해양)", Point( 6.25, 73.87) , False),
+    # --- 아래 4개 좌표 수정 (경도, 위도 순서 및 남반구 '-' 부호 적용) ---
+    ("남반구 (남아프리카 내륙)", Point(24.00, -30.00), True),
+    ("남반구 (남미 브라질 내륙)", Point(305.00, -10.00), True),  # 서경 55° -> 305°
+    ("남반구 (호주 내륙)", Point(118.93, -26.36), True),
+    ("적도/남반구 (인도네시아 내륙)", Point(97.52, 4.37), True),
 ]
 PROG_VARIABLE_SPECS: List[Dict] = [
     {
@@ -191,7 +196,8 @@ def build_shared_triangulation(
         first_nc_file: Path,
         variable_specs: List[Dict],
         topojson_path: str ,
-        layer
+        layer:str,
+        pad_deg: float = 2.0  # 0°/360° 양쪽 경계에 2도씩 여유 패딩 추가
 ) -> Dict:
     print(f"[build_shared_triangulation] 공통 Delaunay 생성 기준 파일: {first_nc_file}")
     t0 = time.time()
@@ -241,21 +247,49 @@ def build_shared_triangulation(
             vars_valid_mask |= np.isfinite(val_1d)
             checked_vars.append(var_name)
 
-    print(f"[build_shared_triangulation] 유효 마스크 생성 완료 대상 변수({len(checked_vars)}개): {checked_vars}")
+        if not checked_vars:
+            raise ValueError("유효성 검사에 성공한 변수가 하나도 없습니다.")
 
 
-    # 3) 해양 마스크 + 변수 유효 마스크 + 좌표 결측치 제거 결합
-    valid_mask = ocean_mask_1d & vars_valid_mask & np.isfinite(lon_raw) & np.isfinite(lat_raw)
-    valid_indices = np.flatnonzero(valid_mask)
+        # 3) 해양 마스크 + 변수 유효 마스크 + 좌표 결측치 제거 결합
+        valid_mask = ocean_mask_1d & vars_valid_mask & np.isfinite(lon_raw) & np.isfinite(lat_raw)
+        valid_indices = np.flatnonzero(valid_mask)
 
-    if len(valid_indices) == 0:
-        raise ValueError("공통 Delaunay 생성을 위한 유효 points가 없습니다.")
+        if len(valid_indices) == 0:
+            raise ValueError("공통 Delaunay 생성을 위한 유효 points가 없습니다.")
 
-    points = np.column_stack((lon_raw[valid_indices], lat_raw[valid_indices]))
+        base_lon = lon_raw[valid_indices]
+        base_lat = lat_raw[valid_indices]
+        base_idx = np.arange(len(base_lon))
+
+        # --- [핵심] 0°/360° 경계면 패딩(Wrapping) 처리 ---
+        # 1) 0° ~ pad_deg 구간 점들을 +360° 이동시켜 오른쪽(360°~362°)에 복제
+        left_edge = base_lon < pad_deg
+        right_pad_lon = base_lon[left_edge] + 360.0
+        right_pad_lat = base_lat[left_edge]
+        right_pad_idx = base_idx[left_edge]
+
+        # 2) (360° - pad_deg) ~ 360° 구간 점들을 -360° 이동시켜 왼쪽(-2°~0°)에 복제
+        right_edge = base_lon > (360.0 - pad_deg)
+        left_pad_lon = base_lon[right_edge] - 360.0
+        left_pad_lat = base_lat[right_edge]
+        left_pad_idx = base_idx[right_edge]
+
+        # 3) 원본 + 좌/우 패딩 점 결합
+        padded_lon = np.concatenate([base_lon, right_pad_lon, left_pad_lon])
+        padded_lat = np.concatenate([base_lat, right_pad_lat, left_pad_lat])
+        wrap_indices = np.concatenate([base_idx, right_pad_idx, left_pad_idx])
+
+        points = np.column_stack((padded_lon, padded_lat))
+
+        #points = np.column_stack((lon_raw[valid_indices], lat_raw[valid_indices]))
 
     gc.collect()
-    print(f"[build_shared_triangulation] 바다 영역 유효 격자 추출 완료 points={len(points):,}개")
-    print(f"[build_shared_triangulation] 공통 Delaunay points={len(points):,} 생성 중...")
+    print(
+        f"[바다 영역 유효 격자 추출 완료] 원본={len(base_lon):,}개, "
+        f"패딩 추가={len(points) - len(base_lon):,}개, 총 points={len(points):,}개"
+    )
+    print(f"[공통 Delaunay] points={len(points):,} 생성 중...")
 
     tri = Delaunay(points)
 
@@ -265,6 +299,7 @@ def build_shared_triangulation(
     return {
         "tri": tri,
         "valid_mask": valid_mask,
+        "wrap_indices": wrap_indices,  # 보간 시 값 배열 매핑용 인덱스 저장
         "points": points,
         "total_cells": int(valid_mask.size),
         "source_file": str(first_nc_file),
@@ -281,7 +316,7 @@ def load_shared_grid(
     with open(grid_file, "rb") as f:
         shared_grid = pickle.load(f)
 
-    required_keys = {"tri", "valid_mask", "points"}
+    required_keys = {"tri", "valid_mask", "points", "wrap_indices"}
     missing = required_keys - set(shared_grid.keys())
     if missing:
         raise ValueError(f"shared_grid 필수 키가 누락되었습니다: {sorted(missing)}")
@@ -289,14 +324,13 @@ def load_shared_grid(
     valid_mask = np.asarray(shared_grid["valid_mask"], dtype=bool)
     points = np.asarray(shared_grid["points"])
     tri: Delaunay = shared_grid["tri"]
+    wrap_indices = np.asarray(shared_grid["wrap_indices"], dtype=np.int64)
 
     if valid_mask.ndim != 1:
         raise ValueError(f"valid_mask는 1차원 배열이어야 합니다. 현재 ndim={valid_mask.ndim}")
-    if int(valid_mask.sum()) != len(points) or len(points) != tri.npoints:
-        raise ValueError(
-            f"shared_grid 내부 정합성 오류: valid_mask.sum()={int(valid_mask.sum())}, "
-            f"len(points)={len(points)}, tri.npoints={tri.npoints}"
-        )
+
+    if len(wrap_indices) != len(points) or len(points) != tri.npoints:
+        raise ValueError("shared_grid 내부 정합성 오류")
 
     print(f"[shared_grid 로드 완료] {grid_file} (points={len(points)})")
     return shared_grid
@@ -429,9 +463,10 @@ def creat_argparse() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--verify_data",
-        action=argparse.BooleanOptionalAction,
-        default=False,
-        help="Verify inland/ocean sample coordinates on generated data (default: True)",
+        type=str,
+        default="N",
+        choices=["Y", "N"],
+        help="Verify inland/ocean sample coordinates on generated data (default: N)",
     )
     parser.add_argument(
         "--mt_range",
@@ -464,6 +499,7 @@ def validate_dataset_grid_compatibility(
         coord_atol: float = 1e-4,
 ) -> None:
     valid_mask: np.ndarray = shared_grid["valid_mask"]
+    wrap_indices = shared_grid["wrap_indices"]
     points: np.ndarray = shared_grid["points"]
     tri: Delaunay = shared_grid["tri"]
 
@@ -479,7 +515,7 @@ def validate_dataset_grid_compatibility(
             f"lat={lat_flat.size}, lon={lon_flat.size}, valid_mask={valid_mask.size}"
         )
 
-    masked_points = np.column_stack((lon_flat[valid_mask], lat_flat[valid_mask]))
+    masked_points = np.column_stack((lon_flat[wrap_indices], lat_flat[wrap_indices]))
     if masked_points.shape != points.shape:
         raise ValueError(
             f"유효 포인트 배열 형태 불일치 ({file_path.name}): "
@@ -565,20 +601,6 @@ def interpolate_variable(
     interpolator = LinearNDInterpolator(shared_grid["tri"], values)
     grid = interpolator(GRID_LON, GRID_LAT)
 
-    """
-    finite_mask = np.isfinite(values)
-    nan_count = int((~finite_mask).sum())
-
-    if nan_count == 0:
-        interpolator = LinearNDInterpolator(shared_grid["tri"], values)
-    else:
-        if int(finite_mask.sum()) < 4:
-            raise ValueError(f"{spec['name']} 유효(finite) 관측치가 부족합니다.")
-
-        interpolator = LinearNDInterpolator( shared_grid["points"][finite_mask], values[finite_mask],)
-
-    grid = interpolator(GRID_LON, GRID_LAT)
-    """
     return to_json_data(grid)
 
 
@@ -746,14 +768,17 @@ def validate_variable_compatibility(
             f"raw={raw_1d.size}, valid_mask={valid_mask.size}"
         )
 
-    values = raw_1d[valid_mask].astype(np.float64)
-    if values.size != tri.npoints:
+    # 1) 원본 격자에서 유효 해양 값 추출 후, 패딩된 삼각망 크기에 맞게 값 복제 확장
+    base_values = raw_1d[valid_mask].astype(np.float64)
+    padded_values = base_values[shared_grid["wrap_indices"]]
+
+    if padded_values.size != tri.npoints:
         raise ValueError(
             f"마스킹 후 유효 값 수 불일치 ({file_path.name} / {variable_name}): "
-            f"values={values.size}, tri.npoints={tri.npoints}"
+            f"values={padded_values.size}, tri.npoints={tri.npoints}"
         )
 
-    return values
+    return padded_values
 
 
 
@@ -810,6 +835,14 @@ def update_catalog(output_dir: str, generated_files: List[str]) -> None:
 
 def main() -> None:
     args = creat_argparse().parse_args()
+
+    if args.verify_data == "Y":
+        print("[데이터 검증 시작]")
+        land_360 = load_land_360( topojson_path=args.topo_path, layer="land" )
+        validate_land_360(land_360=land_360)
+        raise SystemExit(0)
+
+
     conn: Optional[sqlite3.Connection] = None
     if args.useDb == "Y":
         conn = sqlite3.connect(args.db_path)
