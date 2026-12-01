@@ -392,6 +392,8 @@ var products = function() {
                 });
             }
         },
+        //순압 유속 (barotropic velocity). 해수면부터 해저면까지 수심 전체에 대해 수직 평균(depth-averaged)을 취한 유속입니다.
+        // 밀도 성층화에 의한 수직적인 유속 차이(경압 성분, baroclinic)를 제외한, 해수면 경사나 기압 차이에 의해 물기둥 전체가 동일하게 움직이는 흐름을 나타냅니다.
         //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)
         //(단일 성분 스칼라 오버레이로 별도 노출할 경우 bounds: [-1.5, 1.5]로 두고 0을 중립색으로 잡는 대칭 스케일을 권장합니다.)
         "diag_currents": {
