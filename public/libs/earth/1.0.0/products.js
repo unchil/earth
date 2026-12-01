@@ -29,7 +29,9 @@ var products = function() {
 
 
     function earthDataServiceUrl(attr, type){
-        var mode =  attr.param === 'wind' ? 'air' : attr.param === 'ocean' ? 'ocean' : 'ice';
+
+
+        var mode =  attr.param === 'wind' ? 'air' : attr.param ;
         var stamp, level, surface , url, prefix;
 
         if( mode === 'air'){
@@ -255,295 +257,10 @@ var products = function() {
                 });
             }
         },
-/*
-        "ice_concentration": {
-            matches: _.matches({param: "wind", overlayType: "ice_concentration"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "ice_concentration",
-                    description: localize({
-                        name: {en: "Ice Concentration"},
-                        qualifier: {en: " @ " + describeSurface(attr)}
-                    }),
-                    paths: [earthDataServiceUrl(attr, attr.overlayType)],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var record = file[0], data = record.data;
-                        return {
-                            header: record.header,
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        };
-                    },
-                    units: [
-                        {label: "%", conversion: function(x) { return x; }, precision: 0}
-                    ],
-                    scale: {
-                        bounds: [0, 1],
-                        gradient: function(v, a) {
-                            return µ.sinebowColor(Math.min(v, 1) / 1, a);
-                        }
-                    }
-                });
-            }
-        },
 
-
-        "direction_of_wind_wave": {
-            matches: _.matches({param: "wind", overlayType: "direction_of_wind_wave"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "direction_of_wind_wave",
-                    description: localize({
-                        name: {en: "Direction Of Wind Wave", ja: ""},
-                        qualifier: {en: " @ " + describeSurface(attr), ja: " @ " + describeSurfaceJa(attr)}
-                    }),
-                    paths: [gfs1p0degPath(attr, "direction_of_wind_wave", attr.surface, attr.level)],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var record = file[0], data = record.data;
-                        return {
-                            header: record.header,
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        };
-                    },
-                    units: [
-                        {label: "degrees", conversion: function(x) { return x; }, precision: 2}
-                    ],
-                    scale: {
-                        bounds: [0, 360.0],
-                        gradient: function(v, a) {
-                            return µ.sinebowColor(Math.min(v, 1.5) / 1.5, a);
-                        }
-                    }
-                });
-            }
-        },
-
-        "air_density": {
-            matches: _.matches({param: "wind", overlayType: "air_density"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "air_density",
-                    description: localize({
-                        name: {en: "Air Density", ja: "空気密度"},
-                        qualifier: {en: " @ " + describeSurface(attr), ja: " @ " + describeSurfaceJa(attr)}
-                    }),
-                    paths: [gfs1p0degPath(attr, "air_density", attr.surface, attr.level)],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var vars = file.variables;
-                        var air_density = vars.air_density, data = air_density.data;
-                        return {
-                            header: netcdfHeader(vars.time, vars.lat, vars.lon, file.Originating_or_generating_Center),
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        };
-                    },
-                    units: [
-                        {label: "kg/m³", conversion: function(x) { return x; }, precision: 2}
-                    ],
-                    scale: {
-                        bounds: [0, 1.5],
-                        gradient: function(v, a) {
-                            return µ.sinebowColor(Math.min(v, 1.5) / 1.5, a);
-                        }
-                    }
-                });
-            }
-        },
-
-        "wind_power_density": {
-            matches: _.matches({param: "wind", overlayType: "wind_power_density"}),
-            create: function(attr) {
-                var windProduct = FACTORIES.wind.create(attr);
-                var airdensProduct = FACTORIES.air_density.create(attr);
-                return buildProduct({
-                    field: "scalar",
-                    type: "wind_power_density",
-                    description: localize({
-                        name: {en: "Wind Power Density", ja: "風力エネルギー密度"},
-                        qualifier: {en: " @ " + describeSurface(attr), ja: " @ " + describeSurfaceJa(attr)}
-                    }),
-                    paths: [windProduct.paths[0], airdensProduct.paths[0]],
-                    date: gfsDate(attr),
-                    builder: function(windFile, airdensFile) {
-                        var windBuilder = windProduct.builder(windFile);
-                        var airdensBuilder = airdensProduct.builder(airdensFile);
-                        var windData = windBuilder.data, windInterpolate = windBuilder.interpolate;
-                        var airdensData = airdensBuilder.data, airdensInterpolate = airdensBuilder.interpolate;
-                        return {
-                            header: _.clone(airdensBuilder.header),
-                            interpolate: function(x, y, g00, g10, g01, g11) {
-                                var m = windInterpolate(x, y, g00[0], g10[0], g01[0], g11[0])[2];
-                                var ρ = airdensInterpolate(x, y, g00[1], g10[1], g01[1], g11[1]);
-                                return 0.5 * ρ * m * m * m;
-                            },
-                            data: function(i) {
-                                return [windData(i), airdensData(i)];
-                            }
-                        };
-                    },
-                    units: [
-                        {label: "kW/m²", conversion: function(x) { return x / 1000; }, precision: 1},
-                        {label: "W/m²", conversion: function(x) { return x; }, precision: 0}
-                    ],
-                    scale: {
-                        bounds: [0, 80000],
-                        gradient: µ.segmentedColorScale([
-                            [0, [15, 4, 96]],
-                            [250, [30, 8, 180]],
-                            [1000, [121, 102, 2]],
-                            [2000, [118, 161, 66]],
-                            [4000, [50, 102, 219]],
-                            [8000, [19, 131, 193]],
-                            [16000, [59, 204, 227]],
-                            [64000, [241, 1, 45]],
-                            [80000, [243, 0, 241]]
-                        ])
-                    }
-                });
-            }
-        },
-
-        "total_cloud_water": {
-            matches: _.matches({param: "wind", overlayType: "total_cloud_water"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "total_cloud_water",
-                    description: localize({
-                        name: {en: "Total Cloud Water", ja: "雲水量"},
-                        qualifier: ""
-                    }),
-                    paths: [gfs1p0degPath(attr, "total_cloud_water", attr.surface, attr.level)],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var record = file[0], data = record.data;
-                        return {
-                            header: record.header,
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        }
-                    },
-                    units: [
-                        {label: "kg/m²", conversion: function(x) { return x; }, precision: 3}
-                    ],
-                    scale: {
-                        bounds: [0, 1],
-                        gradient: µ.segmentedColorScale([
-                            [0.0, [5, 5, 89]],
-                            [0.2, [170, 170, 230]],
-                            [1.0, [255, 255, 255]]
-                        ])
-                    }
-                });
-            }
-        },
-
-        "total_precipitable_water": {
-            matches: _.matches({param: "wind", overlayType: "total_precipitable_water"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "total_precipitable_water",
-                    description: localize({
-                        name: {en: "Total Precipitable Water", ja: "可降水量"},
-                        qualifier: ""
-                    }),
-                    paths: [gfs1p0degPath(attr, "total_precipitable_water")],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var record = file[0], data = record.data;
-                        return {
-                            header: record.header,
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        }
-                    },
-                    units: [
-                        {label: "kg/m²", conversion: function(x) { return x; }, precision: 3}
-                    ],
-                    scale: {
-                        bounds: [0, 70],
-                        gradient:
-                            µ.segmentedColorScale([
-                                [0, [230, 165, 30]],
-                                [10, [120, 100, 95]],
-                                [20, [40, 44, 92]],
-                                [30, [21, 13, 193]],
-                                [40, [75, 63, 235]],
-                                [60, [25, 255, 255]],
-                                [70, [150, 255, 255]]
-                            ])
-                    }
-                });
-            }
-        },
-
-        "mean_sea_level_pressure": {
-            matches: _.matches({param: "wind", overlayType: "mean_sea_level_pressure"}),
-            create: function(attr) {
-                return buildProduct({
-                    field: "scalar",
-                    type: "mean_sea_level_pressure",
-                    description: localize({
-                        name: {en: "Mean Sea Level Pressure", ja: "海面更正気圧"},
-                        qualifier: ""
-                    }),
-                    paths: [gfs1p0degPath(attr, "mean_sea_level_pressure")],
-                    date: gfsDate(attr),
-                    builder: function(file) {
-                        var record = file[0], data = record.data;
-                        return {
-                            header: record.header,
-                            interpolate: bilinearInterpolateScalar,
-                            data: function(i) {
-                                return data[i];
-                            }
-                        }
-                    },
-                    units: [
-                        {label: "hPa", conversion: function(x) { return x / 100; }, precision: 0},
-                        {label: "mmHg", conversion: function(x) { return x / 133.322387415; }, precision: 0},
-                        {label: "inHg", conversion: function(x) { return x / 3386.389; }, precision: 1}
-                    ],
-                    scale: {
-                        bounds: [92000, 105000],
-                        gradient: µ.segmentedColorScale([
-                            [92000, [40, 0, 0]],
-                            [95000, [187, 60, 31]],
-                            [96500, [137, 32, 30]],
-                            [98000, [16, 1, 43]],
-                            [100500, [36, 1, 93]],
-                            [101300, [241, 254, 18]],
-                            [103000, [228, 246, 223]],
-                            [105000, [255, 255, 255]]
-                        ])
-                    }
-                });
-            }
-        },
-
-
-         */
 
         "prog_currents": {
-            matches: _.matches({param: "ocean"}),
+            matches: _.matches({param: "prog"}),
             create: function(attr) {
                     return buildProduct({
                         date: gfsDate(attr),
@@ -591,7 +308,7 @@ var products = function() {
         },
 
         "prog_temperature": {
-            matches: _.matches({param: "ocean", overlayType: "prog_temperature"}),
+            matches: _.matches({param: "prog", overlayType: "prog_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -635,7 +352,7 @@ var products = function() {
         },
 
         "prog_salinity": {
-            matches: _.matches({param: "ocean", overlayType: "prog_salinity"}),
+            matches: _.matches({param: "prog", overlayType: "prog_salinity"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -670,6 +387,180 @@ var products = function() {
                             [35, [35, 235, 195]],   // 35: 표준 해수 부근 (청록-민트 포인트)
                             [37, [245, 195, 45]],   // 37: 고염분 (앰버/옐로우)
                             [45, [215, 45, 95]]     // 45: 최고 염분 (크림슨/마젠타)
+                        ])
+                    }
+                });
+            }
+        },
+        //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)
+        //(단일 성분 스칼라 오버레이로 별도 노출할 경우 bounds: [-1.5, 1.5]로 두고 0을 중립색으로 잡는 대칭 스케일을 권장합니다.)
+        "diag_currents": {
+            matches: _.matches({param: "diag"}),
+            create: function(attr) {
+                return buildProduct({
+                    date: gfsDate(attr),
+                    field: "vector",
+                    type: "diag_currents",
+                    description: localize({
+                        name: {en: "Ocean Barotropic Currents"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, 'diag_currents') ],
+
+                    builder: function(file) {
+                        var uData = file[0].data, vData = file[1].data;
+                        return {
+                            header: file[0].header,
+                            interpolate: bilinearInterpolateVector,
+                            data: function(i) {
+                                var u = uData[i], v = vData[i];
+                                return µ.isValue(u) && µ.isValue(v) ? [u, v] : null;
+                            }
+                        }
+                    },
+                    units: [
+                        {label: "m/s",  conversion: function(x) { return x; },            precision: 2},
+                        {label: "km/h", conversion: function(x) { return x * 3.6; },      precision: 1},
+                        {label: "kn",   conversion: function(x) { return x * 1.943844; }, precision: 1},
+                        {label: "mph",  conversion: function(x) { return x * 2.236936; }, precision: 1}
+                    ],
+                    scale: {
+                        bounds: [0, 1.5],
+                        gradient: µ.segmentedColorScale([
+                            [0.0,  [18, 32, 86]],     // 0.00 m/s: 정체/극미약 (딥 네이비-블루)
+                            [0.15, [24, 95, 225]],    // 0.15 m/s: 약한 순압 흐름 (로열 블루)
+                            [0.35, [22, 195, 220]],   // 0.35 m/s: 완만한 흐름 (시안/청록)
+                            [0.6,  [45, 225, 130]],   // 0.60 m/s: 보통 순압 유속 (에메랄드 그린)
+                            [0.9,  [245, 220, 45]],   // 0.90 m/s: 다소 빠른 흐름 (옐로우)
+                            [1.2,  [245, 125, 30]],   // 1.20 m/s: 강한 순압 흐름 (오렌지)
+                            [1.5,  [215, 30, 75]]     // 1.50 m/s: 최대 상한 (크림슨/마젠타)
+                        ])
+                    },
+                    particles: {velocityScale: 1/4400, maxIntensity: 0.7}
+                });
+            }
+        },
+
+
+        //ssh (해수면 고도 / Sea Surface Height, 단위: m)
+        "diag_ssh": {
+            matches: _.matches({param: "diag", overlayType: "diag_ssh"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "diag_ssh",
+                    description: localize({
+                        name: {en: "Sea Surface Height"},
+                        qualifier: {en: " @ " + describeSurface(attr)}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType)],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        }
+                    },
+                    units: [
+                        {label: "m", conversion: function(x) { return x ; },    precision: 1},
+                    ],
+                    scale: {
+                        bounds: [-1.5, 1.5],
+                        gradient: µ.segmentedColorScale([
+                            [-1.5, [42, 18, 95]],     // -1.5 m: 강한 부(-) 이상/저수위 (딥 퍼플-인디고)
+                            [-0.8, [35, 75, 195]],    // -0.8 m: 부(-) 편차 (로열 블루)
+                            [-0.3, [25, 165, 220]],   // -0.3 m: 약한 부(-) 편차 (스카이/시안 블루)
+                            [0.0,  [45, 215, 160]],   //  0.0 m: 기준면 중립 (에메랄드/민트)
+                            [0.3,  [185, 225, 65]],   // +0.3 m: 약한 정(+) 편차 (옐로우 그린)
+                            [0.7,  [248, 195, 40]],   // +0.7 m: 정(+) 편차/난수역·해류 경도 (옐로우)
+                            [1.1,  [242, 105, 30]],   // +1.1 m: 높은 해수면 이상 (오렌지)
+                            [1.5,  [185, 25, 75]]     // +1.5 m: 최대 상한 (크림슨/마젠타)
+                        ])
+                    }
+                });
+            }
+        },
+        //surface_boundary_layer_thickness (표면 경계층 두께, 단위: m)
+        "diag_surface_boundary_layer_thickness": {
+            matches: _.matches({param: "diag", overlayType: "diag_surface_boundary_layer_thickness"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "diag_surface_boundary_layer_thickness",
+                    description: localize({
+                        name: {en: "Sea Surface Boundary Layer Thickness"},
+                        qualifier: {en: " @ " + describeSurface(attr)}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType)],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        }
+                    },
+                    units: [
+                        {label: "m", conversion: function(x) { return x ; },    precision: 1},
+                    ],
+                    scale: {
+                        bounds: [0, 300],
+                        gradient: µ.segmentedColorScale([
+                            [0,   [22, 38, 92]],     //   0 m: 매우 얇은 경계층 (딥 인디고-블루)
+                            [20,  [26, 115, 220]],   //  20 m: 얕은 경계층 (로열 블루)
+                            [50,  [25, 195, 215]],   //  50 m: 일반 상부 경계층 (시안/청록)
+                            [100, [55, 215, 130]],   // 100 m: 중간 두께 (에메랄드 그린)
+                            [160, [245, 215, 45]],   // 160 m: 다소 깊은 경계층 (옐로우)
+                            [230, [245, 125, 30]],   // 230 m: 깊은 혼합/경계층 (오렌지)
+                            [300, [195, 30, 75]]     // 300 m: 심층 경계층 상한 (크림슨/마젠타)
+                        ])
+                    }
+                });
+            }
+        },
+        //mixed_layer_thickness (혼합층 두께 / MLD, 단위: m)
+        "diag_mixed_layer_thickness": {
+            matches: _.matches({param: "diag", overlayType: "diag_mixed_layer_thickness"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "diag_mixed_layer_thickness",
+                    description: localize({
+                        name: {en: "Sea Mixed Layer Thickness"},
+                        qualifier: {en: " @ " + describeSurface(attr)}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType)],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        }
+                    },
+                    units: [
+                        {label: "m", conversion: function(x) { return x ; },    precision: 1},
+                    ],
+                    scale: {
+                        bounds: [0, 300],
+                        gradient: µ.segmentedColorScale([
+                            [0,   [22, 38, 92]],     //   0 m: 극얕은 혼합층 (딥 인디고-블루)
+                            [20,  [26, 115, 220]],   //  20 m: 얕은 MLD / 강한 성층 (로열 블루)
+                            [50,  [25, 195, 215]],   //  50 m: 보통 MLD (시안/청록)
+                            [100, [55, 215, 130]],   // 100 m: 중간 MLD (에메랄드 그린)
+                            [160, [245, 215, 45]],   // 160 m: 다소 깊은 MLD (옐로우)
+                            [230, [245, 125, 30]],   // 230 m: 깊은 MLD (오렌지)
+                            [300, [195, 30, 75]]     // 300 m: 최대 상한 (크림슨/마젠타)
                         ])
                     }
                 });

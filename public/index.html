@@ -68,7 +68,8 @@
             <div class="menu-row" >
                 <label for="mode-select">Mode</label><select id="mode-select">
                     <option id="wind-mode-enable" value="Air" selected>Air</option>
-                    <option id="ocean-mode-enable" value="Ocean">Ocean</option>
+                    <option id="prog-mode-enable" value="Prognostic">Prognostic</option>
+                    <option id="diag-mode-enable" value="Diagnostic">Diagnostic</option>
                     <option id="ice-mode-enable" value="Ice">Ice</option>
                 </select>
             </div>
@@ -95,14 +96,14 @@
                     </select>
                 </div>
             </div>
-            <div class="ocean-mode">
+            <div class="prog-mode">
                 <div class="menu-row ">
                     <label for="animate-select">Animate</label><select id="animate-select">
                         <option value="Currents" selected>Currents</option>
                     </select>
                 </div>
                 <div class="menu-row ">
-                    <label for="overlay-select-ocean">Overlay</label><select id="overlay-select-ocean">
+                    <label for="overlay-select-prog">Overlay</label><select id="overlay-select-prog">
                         <option value="None" >None</option>
                         <option value="Currents" selected>Currents</option>
                         <option value="SeaSurfaceTemperature">Temperature</option>
@@ -110,6 +111,23 @@
                     </select>
                 </div>
             </div>
+            <div class="diag-mode">
+                <div class="menu-row ">
+                    <label for="animate-select">Animate</label><select id="animate-select">
+                    <option value="BarotropicCurrents" selected>Barotropic Currents</option>
+                </select>
+                </div>
+                <div class="menu-row ">
+                    <label for="overlay-select-diag">Overlay</label><select id="overlay-select-diag">
+                    <option value="None" >None</option>
+                    <option value="BarotropicCurrents" selected>Barotropic Currents</option>
+                    <option value="SeaSurfaceHeight" >Height</option>
+                    <option value="BoundaryLayerThickness" >Boundary Layer Thickness</option>
+                    <option value="MixedLayerThickness" >Mixed Layer Thickness</option>
+                </select>
+                </div>
+            </div>
+
             <div class="ice-mode">
                 <div class="menu-row ">
                     <label for="animate-select">Animate</label><select id="animate-select">

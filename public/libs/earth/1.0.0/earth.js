@@ -1009,7 +1009,8 @@
 
         // Modify menu depending on what mode we're in.
         configuration.on("change:param", function(context, mode) {
-            d3.selectAll(".ocean-mode").classed("invisible", mode !== "ocean");
+            d3.selectAll(".prog-mode").classed("invisible", mode !== "prog");
+            d3.selectAll(".diag-mode").classed("invisible", mode !== "diag");
             d3.selectAll(".wind-mode").classed("invisible", mode !== "wind");
             d3.selectAll(".ice-mode").classed("invisible", mode !== "ice");
             d3.select("#nav-backward-more").attr("title", "-1 Day");
@@ -1031,11 +1032,11 @@
                     var wind = {param: "wind", surface: "surface", level: "level", overlayType: "default",  date:"current"}
                     configuration.save(wind);
                 }
-            } else if (selectedValue === "Ocean") {
-                if (configuration.get("param") !== "ocean") {
+            } else if (selectedValue === "Prognostic") {
+                if (configuration.get("param") !== "prog") {
                     stopCurrentAnimation(true);
-                    var ocean = {param: "ocean", surface: "surface", level: "currents", overlayType: "default",  date:"current"};
-                    configuration.save(ocean);
+                    var prog = {param: "prog", surface: "surface", level: "currents", overlayType: "default",  date:"current"};
+                    configuration.save(prog);
 /*
                     var attr = _.clone(configuration.attributes);
                     if (attr.date === "current") {
@@ -1049,6 +1050,18 @@
                     }
                     stopCurrentAnimation(true);  // cleanup particle artifacts over continents
  */
+                }
+            } else if (selectedValue === "Diagnostic") {
+                if (configuration.get("param") !== "diag") {
+                    stopCurrentAnimation(true);
+                    var diag = {
+                        param: "diag",
+                        surface: "surface",
+                        level: "currents",
+                        overlayType: "default",
+                        date: "current"
+                    };
+                    configuration.save(diag);
                 }
             } else if (selectedValue === "Ice") {
                 if (configuration.get("param") !== "ice") {
@@ -1066,9 +1079,12 @@
                 if(param === "wind" ){
                     selectNode.value = "Air";
                     d3.select("#overlay-select").node().value = "WindSpeed";
-                }else if(param === "ocean" ){
-                    selectNode.value = "Ocean";
-                    d3.select("#overlay-select-ocean").node().value = "Currents";
+                }else if(param === "prog" ){
+                    selectNode.value = "Prognostic";
+                    d3.select("#overlay-select-prog").node().value = "Currents";
+                }else if(param === "diag" ){
+                    selectNode.value = "Diagnostic";
+                    d3.select("#overlay-select-diag").node().value = "BarotropicCurrents";
                 }else if(param === "ice" ){
                     selectNode.value = "Ice";
                     d3.select("#overlay-select-ice").node().value = "IceCurrents";
@@ -1171,7 +1187,10 @@
             var value = this.value;
             switch (value) {
                 case "Currents":
-                    configuration.save({param: "ocean", surface: "surface", level: "currents"});
+                    configuration.save({param: "prog", surface: "surface", level: "currents"});
+                    break;
+                case "BarotropicCurrents":
+                    configuration.save({param: "diag", surface: "surface", level: "currents"});
                     break;
                 case "IceCurrents":
                     configuration.save({param: "ice", surface: "surface", level: "currents"});
@@ -1192,14 +1211,14 @@
             }
         });
 
-        d3.select("#overlay-select-ocean").on("change", function() {
+        d3.select("#overlay-select-prog").on("change", function() {
             var value = this.value;
             switch (value) {
                 case "None":
                     configuration.save({overlayType: "off"});
                     break;
                 case "Currents":
-                    configuration.save({param: "ocean",overlayType: "default"});
+                    configuration.save({param: "prog",overlayType: "default"});
                     break;
                 case "SeaSurfaceTemperature":
                     configuration.save({overlayType: "prog_temperature"});
@@ -1210,7 +1229,7 @@
             }
         });
         configuration.on("change;overlayType", function(overlayType) {
-            var selectNode = d3.select("#overlay-select-ocean").node();
+            var selectNode = d3.select("#overlay-select-prog").node();
             if (!selectNode) return;
 
             var value = "None";
@@ -1233,6 +1252,54 @@
                 }
             }
         });
+        d3.select("#overlay-select-diag").on("change", function() {
+            var value = this.value;
+            switch (value) {
+                case "None":
+                    configuration.save({overlayType: "off"});
+                    break;
+                case "BarotropicCurrents":
+                    configuration.save({param: "diag", overlayType: "default"});
+                    break;
+                case "SeaSurfaceHeight":
+                    configuration.save({overlayType: "diag_ssh"});
+                    break;
+                case "BoundaryLayerThickness":
+                    configuration.save({overlayType: "diag_surface_boundary_layer_thickness"});
+                    break;
+                case "MixedLayerThickness":
+                    configuration.save({overlayType: "diag_mixed_layer_thickness"});
+                    break;
+            }
+        });
+        configuration.on("change;overlayType", function(overlayType) {
+            var selectNode = d3.select("#overlay-select-diag").node();
+            if (!selectNode) return;
+
+            var value = "None";
+            if (overlayType === "off") {
+                value = "None";
+            } else if (overlayType === "default") {
+                value = "BarotropicCurrents";
+            } else if (overlayType === "diag_ssh") {
+                value = "SeaSurfaceHeight";
+            } else if (overlayType === "diag_surface_boundary_layer_thickness") {
+                value = "BoundaryLayerThickness";
+            } else if (overlayType === "diag_mixed_layer_thickness") {
+                value = "MixedLayerThickness";
+            } else {
+                value = overlayType;
+            }
+
+            for (var i = 0; i < selectNode.options.length; i++) {
+                if (selectNode.options[i].value === value) {
+                    selectNode.selectedIndex = i;
+                    break;
+                }
+            }
+        });
+
+
 
         d3.select("#overlay-select-ice").on("change", function() {
             var value = this.value;

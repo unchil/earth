@@ -22,7 +22,6 @@ from shapely.geometry import Point, Polygon, MultiPolygon, box
 DEFAULT_WEIGHTS_PATH = "/Library/WebServer/Documents/data/rtofs/rtofs_to_1deg_weights.nc"
 DEFAULT_MASK_PATH = "/Library/WebServer/Documents/data/rtofs/target_ocean_mask.npy"
 MODE = "prog"
-DB_MODE = "ocean"
 DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
 DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
@@ -51,6 +50,10 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("남반구 (남극 내륙)", Point( 360.00, -87.00), True),
     ("남반구 (남극 해빙)", Point( 174.85, -81.00), False),
 ]
+
+#(Prognostic, 예후·상태 변수):
+# 지배방정식(운동량·열·염분 보존 등)을 시간 적분하여 직접 예측·갱신하는 핵심 모델 상태 변수입니다.
+# (예: 수온, 염분, 해류 속도 성분 등)
 PROG_VARIABLE_SPECS: List[Dict] = [
     {
         "name": "sst",
@@ -217,7 +220,20 @@ def save_weights(regridder:xe.Regridder, target_ocean_mask:np.ndarray, weights_f
     np.save(mask_file, target_ocean_mask)   # 타겟 육지/해양 마스크도 함께 저장
     print("[가중치, 마스크 데이터 저장 완료]")
 
-
+"""
+------------------------------------------------------------------------------------------------------------------------
+보간 알고리즘(method) 선택 기준
+------------------------------------------------------------------------------------------------------------------------
+method 값 |	원리 및 특징 |	필수 좌표 조건 |	추천 용도
+------------------------------------------------------------------------------------------------------------------------
+"bilinear"	    | 구면 상의 4개 인접 격자점을 이중선형 보간	    | 중심 좌표(lat, lon)	| 수온(SST), 염분, 기온 등 연속적인 스칼라 장 (가장 범용적)
+"conservative"	| 격자 셀 면적 비율에 따라 물리량을 보존하며 평균	| 셀 꼭짓점 경계 좌표(lat_b, lon_b) 필수	| 고해상도 → 저해상도 다운샘플링 시 물리량(강수량, 열플럭스 등) 보존
+"conservative_normed" |	conservative와 동일하나 육지 마스크(mask) 비율로 정규화	| lat_b, lon_b + mask	| 해안선 마스킹이 포함된 고해상도 해양 데이터를 저해상도로 집약할 때 최적
+"nearest_s2d"	| 출력 격자 중심에서 가장 가까운 입력 격자 1개 매핑 (Source to Dest)	| lat, lon	| 범주형 데이터(토지피복, 해빙 마스크 등) 또는 빠른 매핑
+"nearest_d2s"	| 입력 격자 각각을 가장 가까운 출력 격자에 할당 (Dest to Source)	| lat, lon	| 입력 격자가 출력 격자보다 훨씬 촘촘할 때 모든 입력 셀을 반영할 목적
+"patch"	        | 다항식 패치 피팅 기반 고차 보간	            | lat, lon	| bilinear보다 매끄러운 기울기(미분값)가 필요할 때
+------------------------------------------------------------------------------------------------------------------------
+"""
 
 def get_or_create_xesmf_regridder(
         land_360,
@@ -282,7 +298,6 @@ def get_or_create_xesmf_regridder(
             ds_in_grid,
             ds_out_grid,
             method="nearest_s2d",
-            #extrap_method="nearest_s2d",
             periodic=True,
             weights= weights_file_path,  # 저장된 가중치 파일 재사용
         )
@@ -295,7 +310,6 @@ def get_or_create_xesmf_regridder(
             ds_in_grid,
             ds_out_grid,
             method="nearest_s2d",
-            #extrap_method="nearest_s2d",  # [해안선 디테일 보완] 연안 경계 NaN을 구면 최단거리 해양값으로 보완
             periodic=True,                # 0°/360° 경계면 자동 래핑 (수동 pad_deg 불필요)
             filename= weights_file_path,
             reuse_weights=reuse,
@@ -430,7 +444,7 @@ def process_rtofs_file(
 
                 if payload:
                     if conn:
-                        record = (time_str, DB_MODE, output_type, "surface", "level", json.dumps(payload))
+                        record = (time_str, MODE, output_type, "surface", "level", json.dumps(payload))
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)
@@ -701,10 +715,10 @@ def main() -> None:
 
     if conn:
         insert_payload(conn)
-        cutoff_time = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
+        time_str = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
         conn.cursor().execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = ? AND type LIKE ? AND forecast_time < ?",
-            (DB_MODE, f"{MODE}%", cutoff_time),
+            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND forecast_time < :forecast_time",
+            {"mode": MODE, "forecast_time": time_str},
         )
         conn.commit()
         conn.close()

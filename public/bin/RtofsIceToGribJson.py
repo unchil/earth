@@ -19,7 +19,7 @@ DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_SHARED_GRID_PATH = "/Library/WebServer/Documents/data/rtofs/shared_grid_ice.pkl"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 DEFAULT_MAX_DIST_DEG = 2.0
-
+MODE = "ice"
 TARGET_LONS = np.arange(0, 360, 1.0)
 TARGET_LATS = np.arange(90, -91, -1.0)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
@@ -29,10 +29,13 @@ NY, NX = GRID_LON.shape
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
 
+#(Sea Ice, 해빙 변수):
+# 결합 해빙 모델(CICE 계열)에서 산출하는 해빙(바다얼음) 관련 2차원 필드입니다.
+# (예: 해빙 농도/면적 비율, 해빙 두께, 해빙 이동 속도 등)
 ICE_VARIABLE_SPECS: List[Dict] = [
     {
         "name": "ice_coverage",
-        "output_type": "ice_coverage",
+        "output_type": f"{MODE}_coverage",
         "has_layer": False,
         "parameterCategory": 2,
         "parameterCategoryName": "Ice",
@@ -45,7 +48,7 @@ ICE_VARIABLE_SPECS: List[Dict] = [
     },
     {
         "name": "ice_temperature",
-        "output_type": "ice_temperature",
+        "output_type": f"{MODE}_temperature",
         "has_layer": False,
         "parameterCategory": 2,
         "parameterCategoryName": "Ice",
@@ -58,7 +61,7 @@ ICE_VARIABLE_SPECS: List[Dict] = [
     },
     {
         "name": "ice_thickness",
-        "output_type": "ice_thickness",
+        "output_type": f"{MODE}_thickness",
         "has_layer": False,
         "parameterCategory": 2,
         "parameterCategoryName": "Ice",
@@ -71,7 +74,7 @@ ICE_VARIABLE_SPECS: List[Dict] = [
     },
     {
         "name": "ice_uvelocity",
-        "output_type": "ice_currents",
+        "output_type": f"{MODE}_currents",
         "has_layer": False,
         "parameterCategory": 2,
         "parameterCategoryName": "Ice",
@@ -84,7 +87,7 @@ ICE_VARIABLE_SPECS: List[Dict] = [
     },
     {
         "name": "ice_vvelocity",
-        "output_type": "ice_currents",
+        "output_type": f"{MODE}_currents",
         "has_layer": False,
         "parameterCategory": 2,
         "parameterCategoryName": "Ice",
@@ -572,7 +575,7 @@ def process_ice_file(
 
                 if payload:
                     if conn:
-                        record = (time_str, "ice", output_type, "surface", "level", json.dumps(payload))
+                        record = (time_str, MODE, output_type, "surface", "level", json.dumps(payload))
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)
@@ -745,8 +748,8 @@ def main() -> None:
         insert_payload(conn)
         time_str = get_time_str(0)
         conn.cursor().execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = ? AND type LIKE ? AND forecast_time < ?",
-            ("ice", "ice%", time_str),
+            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND forecast_time < :forecast_time",
+            {"mode": MODE, "forecast_time": time_str},
         )
         conn.commit()
         conn.close()
