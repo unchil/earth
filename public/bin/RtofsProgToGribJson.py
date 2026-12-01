@@ -45,6 +45,11 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("남반구 (남미 브라질 내륙)", Point(305.00, -10.00), True),  # 서경 55° -> 305°
     ("남반구 (호주 내륙)", Point(118.93, -26.36), True),
     ("적도/남반구 (인도네시아 내륙)", Point(97.52, 4.37), True),
+    ("남반구 (남극 내륙)", Point(90.00, -87.00), True),
+    ("남반구 (남극 내륙)", Point( 180.39, -87.00), True),
+    ("남반구 (남극 내륙)", Point( 240.00, -87.00), True),
+    ("남반구 (남극 내륙)", Point( 360.00, -87.00), True),
+    ("남반구 (남극 해빙)", Point( 174.85, -81.00), False),
 ]
 PROG_VARIABLE_SPECS: List[Dict] = [
     {
@@ -106,8 +111,33 @@ current_data: List[Tuple] = []
 
 
 
-def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYER):
+def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYER, fill_antarctica: bool = True):
     gdf = gpd.read_file(topojson_path, layer=layer)
+
+
+    def _fill_antarctica_south_pole(
+            land_360,
+            south_lat_cutoff: float = -86.0,
+            band_top_lat: float = -55.0):
+        """
+        0~360° 경도 기준 육지 지오메트리에서 남극 내륙/남극점(-90°) 부근이 비어 있는 경우,
+        기존 남반구 고위도 육지와 남극점(-90°)까지 이어지는 영역을 보완합니다.
+        south_lat_cutoff(-78.0)는 남극 내륙(-87° 및 -90° 남극점)을 포함하면서도 남극 외해(-60°~-75° 부근)는 최대한 유지하기 위한 값입니다.
+        남극 반도나 일부 고위도 만(Bay·Sea) 주변의 미세한 해안선 굴곡까지 더 정밀하게 맞추고 싶다면,
+        south_lat_cutoff 값을 countries-50m.json의 남극 폴리곤 남단 위도 범위에 맞춰 -75.0~-82.0 사이에서 조정해 보시면 됩니다.
+        """
+        south_band = box(0.0, -90.0, 360.0, band_top_lat)
+        pole_cap = box(0.0, -90.0, 360.0, south_lat_cutoff)
+
+        non_south = shapely.difference(land_360, south_band)
+        existing_south = shapely.intersection(land_360, south_band)
+
+        merged_south = shapely.union_all([existing_south, pole_cap], grid_size=1e-7)
+        merged_south = shapely.make_valid(merged_south, method="structure")
+
+        result = shapely.union_all([non_south, merged_south], grid_size=1e-7)
+        return shapely.make_valid(result, method="structure")
+
 
     def _unwrap_ring(coords):
         arr = np.asarray(coords, dtype=float).copy()
@@ -147,11 +177,15 @@ def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYE
     east_part = shapely.intersection(valid_geoms, east_box)  # 0 ~ 360 (유라시아+추코트카 포함)
     west_part = shapely.intersection(valid_geoms, west_box)  # -180 ~ 0 (아메리카, 서유럽/아프리카)
     west_shifted = shapely.transform(west_part, lambda c: c + [360.0, 0.0])  # 180 ~ 360으로 이동
-
-    # 3. 최종 병합
     all_parts = shapely.make_valid([*east_part, *west_shifted], method="structure")
+    land_360 = shapely.union_all(all_parts, grid_size=1e-7)
 
-    return shapely.union_all(all_parts, grid_size=1e-7)
+    #  남극점(-90°) 부근 육지 보완
+    if fill_antarctica:
+        land_360 = _fill_antarctica_south_pole(land_360)
+
+    return land_360
+
 
 
 def extract_forecast_hour(file_path: Path) -> Optional[int]:
@@ -592,6 +626,13 @@ def creat_argparse() -> argparse.ArgumentParser:
     )
 
     parser.add_argument(
+        "--fill_antarctica",
+        type=str,
+        default="Y",
+        choices=["Y", "N"],
+        help="남극점 부근을 육지로 보완(default: Y)",
+    )
+    parser.add_argument(
         "--useDb",
         type=str,
         default="Y",
@@ -609,7 +650,7 @@ def creat_argparse() -> argparse.ArgumentParser:
 def main() -> None:
     args = creat_argparse().parse_args()
 
-    land_360 = load_land_360( topojson_path=args.topo_path, layer="land" )
+    land_360 = load_land_360( topojson_path=args.topo_path, layer="land" , fill_antarctica=args.fill_antarctica)
 
 
     if args.verify_data == "Y":
