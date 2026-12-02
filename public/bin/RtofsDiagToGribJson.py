@@ -256,7 +256,7 @@ def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYE
 
     def _fill_antarctica_south_pole(
             land_360,
-            south_lat_cutoff: float = -86.0,
+            south_lat_cutoff: float = -82.0,
             band_top_lat: float = -55.0):
         """
         0~360° 경도 기준 육지 지오메트리에서 남극 내륙/남극점(-90°) 부근이 비어 있는 경우,
