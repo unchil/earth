@@ -754,16 +754,7 @@ var products = function() {
 
 
     function dataSource(header) {
-        // noinspection FallthroughInSwitchStatementJS
-        switch (header.center || header.centerName) {
-            case -3:
-                return "RTOFS Global Model Forecast Information";
-            case 7:
-            case "US National Weather Service, National Centres for Environmental Prediction (NCEP)":
-                return "GFS / NCEP / US National Weather Service";
-            default:
-                return header.centerName;
-        }
+        return header.centerName
     }
 
     function bilinearInterpolateScalar(x, y, g00, g10, g01, g11) {
