@@ -28,10 +28,15 @@ DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 POLYGON_LAYER = "land"
-TARGET_LONS = np.arange(0, 360, 1.0)
-TARGET_LATS = np.arange(90, -91, -1.0)
+
+GRID_STEP_DEG = 0.5
+TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
+TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG * 0.5, -GRID_STEP_DEG)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
 NY, NX = GRID_LON.shape
+
+
+
 VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("서울 (내륙)", Point( 126.9780, 37.5665), True),
     ("안양 (내륙)", Point( 126.9568, 37.3943) , True),
@@ -642,9 +647,12 @@ def build_header(
         "la1": float(TARGET_LATS[0]),
         "lo2": float(TARGET_LONS[-1]),
         "la2": float(TARGET_LATS[-1]),
-        "dx": 1.0,
-        "dy": 1.0,
+        "dx": float(GRID_STEP_DEG),
+        "dy": float(GRID_STEP_DEG),
     }
+
+
+
 
 
 def get_prog_ref_time(first_prog_file: Path, first_forecast_hour: int) -> str:

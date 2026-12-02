@@ -20,11 +20,16 @@ DEFAULT_SHARED_GRID_PATH = "/Library/WebServer/Documents/data/rtofs/shared_grid_
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 DEFAULT_MAX_DIST_DEG = 2.0
 MODE = "ice"
-TARGET_LONS = np.arange(0, 360, 1.0)
-TARGET_LATS = np.arange(90, -91, -1.0)
+
+GRID_STEP_DEG = 0.5
+TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
+TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG * 0.5, -GRID_STEP_DEG)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
 GRID_COORDS = np.column_stack((GRID_LON.ravel(), GRID_LAT.ravel()))
 NY, NX = GRID_LON.shape
+
+
+
 
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
@@ -358,8 +363,8 @@ def build_header(
         "la1": float(TARGET_LATS[0]),
         "lo2": float(TARGET_LONS[-1]),
         "la2": float(TARGET_LATS[-1]),
-        "dx": 1.0,
-        "dy": 1.0,
+        "dx": float(GRID_STEP_DEG),
+        "dy": float(GRID_STEP_DEG),
     }
 
 

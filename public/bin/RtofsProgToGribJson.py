@@ -27,10 +27,14 @@ DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 POLYGON_LAYER = "land"
-TARGET_LONS = np.arange(0, 360, 1.0)
-TARGET_LATS = np.arange(90, -91, -1.0)
+
+GRID_STEP_DEG = 0.5
+TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
+TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG * 0.5, -GRID_STEP_DEG)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
 NY, NX = GRID_LON.shape
+
+
 VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("서울 (내륙)", Point( 126.9780, 37.5665), True),
     ("안양 (내륙)", Point( 126.9568, 37.3943) , True),
@@ -488,7 +492,7 @@ def save_payload(
 
 
 
-
+"""
 def build_header(
         spec: Dict,
         ref_time: str,
@@ -520,6 +524,41 @@ def build_header(
         "dx": 1.0,
         "dy": 1.0,
     }
+"""
+
+def build_header(
+        spec: Dict,
+        ref_time: str,
+        forecast_time: int,
+        data_length: int,
+) -> Dict:
+    return {
+        "discipline": 10,
+        "disciplineName": "Oceanographic products",
+        "center": -3,
+        "centerName": "National Centers for Environmental Prediction",
+        "refTime": ref_time,
+        "forecastTime": forecast_time,
+        "parameterCategory": spec["parameterCategory"],
+        "parameterCategoryName": spec["parameterCategoryName"],
+        "parameterNumber": spec["parameterNumber"],
+        "parameterNumberName": spec["parameterNumberName"],
+        "parameterUnit": spec["parameterUnit"],
+        "surface1Type": spec["surface1Type"],
+        "surface1TypeName": spec["surface1TypeName"],
+        "surface1Value": spec["surface1Value"],
+        "numberPoints": data_length,
+        "nx": NX,
+        "ny": NY,
+        "lo1": float(TARGET_LONS[0]),
+        "la1": float(TARGET_LATS[0]),
+        "lo2": float(TARGET_LONS[-1]),
+        "la2": float(TARGET_LATS[-1]),
+        "dx": float(GRID_STEP_DEG),
+        "dy": float(GRID_STEP_DEG),
+    }
+
+
 
 
 def get_prog_ref_time(first_prog_file: Path, first_forecast_hour: int) -> str:
