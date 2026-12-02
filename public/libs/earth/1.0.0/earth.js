@@ -520,6 +520,8 @@
         return d.promise;
     }
 
+
+/*
     function animate(globe, field, grids) {
         if (!globe || !field || !grids) return;
 
@@ -614,6 +616,216 @@
             }
         })();
     }
+
+ */
+    /**
+     * 벡터 필드 파티클 애니메이션 (스타일 선택 지원)
+     * 지원 스타일:
+     *  - "trail" : (기본) 기존 유선 잔상 트레일 방식
+     *  - "arrow" : 이동 방향 화살촉 포함 벡터 스트림
+     *  - "pulse" : 꼬리 + 밝은 선두 코어 강조형 펄스 방식
+     *  - "buoy"  : 해빙/느린 표류에 적합한 부표(원형 마커 + 짧은 꼬리) 방식
+     */
+    function animate(globe, field, grids) {
+        if (!globe || !field || !grids) return;
+
+        var cancel = this.cancel;
+        var bounds = globe.bounds(view);
+        var particleConfig = (grids.primaryGrid && grids.primaryGrid.particles) || {};
+        var particleStyle = configuration.get("particleStyle")
+        var style = particleStyle || particleConfig.style || "trail";
+
+        // 스타일별 세부 파라미터 프리셋
+        var stylePresets = {
+            trail: {
+                fadeAlpha: µ.isFF() ? 0.95 : 0.97,
+                lineWidth: PARTICLE_LINE_WIDTH,
+                maxAge: MAX_PARTICLE_AGE,
+                countScalar: PARTICLE_MULTIPLIER,
+                arrowHead: false,
+                headDot: false,
+                buoyMode: false
+            },
+            arrow: {
+                fadeAlpha: µ.isFF() ? 0.90 : 0.93,
+                lineWidth: 1.15,
+                maxAge: 75,
+                countScalar: PARTICLE_MULTIPLIER * 0.75,
+                arrowHead: true,
+                headDot: false,
+                buoyMode: false
+            },
+            pulse: {
+                fadeAlpha: µ.isFF() ? 0.92 : 0.94,
+                lineWidth: 1.0,
+                maxAge: 85,
+                countScalar: PARTICLE_MULTIPLIER * 0.85,
+                arrowHead: false,
+                headDot: true,
+                buoyMode: false
+            },
+            buoy: {
+                fadeAlpha: µ.isFF() ? 0.84 : 0.88,
+                lineWidth: 1.2,
+                maxAge: 140,
+                countScalar: PARTICLE_MULTIPLIER * 0.55,
+                arrowHead: false,
+                headDot: false,
+                buoyMode: true
+            }
+        };
+
+        var preset = stylePresets[style] || stylePresets.trail;
+
+        var colorStyles = µ.windIntensityColorScale(INTENSITY_SCALE_STEP, particleConfig.maxIntensity);
+        var buckets = colorStyles.map(function() { return []; });
+        var particleCount = Math.round(bounds.width * preset.countScalar);
+        if (µ.isMobile()) {
+            particleCount *= PARTICLE_REDUCTION;
+        }
+        var fadeFillStyle = "rgba(0, 0, 0, " + preset.fadeAlpha + ")";
+
+        log.debug("particle style: " + style + ", count: " + particleCount);
+        var particles = [];
+        for (var i = 0; i < particleCount; i++) {
+            particles.push(field.randomize({age: _.random(0, preset.maxAge)}));
+        }
+
+        function evolve() {
+            buckets.forEach(function(bucket) { bucket.length = 0; });
+            particles.forEach(function(particle) {
+                if (particle.age > preset.maxAge) {
+                    field.randomize(particle).age = 0;
+                }
+                var x = particle.x;
+                var y = particle.y;
+                var v = field(x, y);
+                var m = v[2];
+                if (m === null) {
+                    particle.age = preset.maxAge;
+                }
+                else {
+                    var xt = x + v[0];
+                    var yt = y + v[1];
+                    if (field.isDefined(xt, yt)) {
+                        particle.xt = xt;
+                        particle.yt = yt;
+                        particle.mag = m;
+                        buckets[colorStyles.indexFor(m)].push(particle);
+                    }
+                    else {
+                        particle.x = xt;
+                        particle.y = yt;
+                    }
+                }
+                particle.age += 1;
+            });
+        }
+
+        var g = d3.select("#animation").node().getContext("2d");
+        g.lineWidth = preset.lineWidth;
+        g.lineCap = "round";
+        g.fillStyle = fadeFillStyle;
+
+        function drawArrowHead(ctx, x1, y1, x2, y2) {
+            var dx = x2 - x1;
+            var dy = y2 - y1;
+            var len = Math.sqrt(dx * dx + dy * dy);
+            if (len < 0.8) return;
+
+            var ux = dx / len;
+            var uy = dy / len;
+            var headLen = Math.min(5.0, Math.max(2.5, len * 0.9));
+            var wing = headLen * 0.55;
+
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - ux * headLen - uy * wing, y2 - uy * headLen + ux * wing);
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x2 - ux * headLen + uy * wing, y2 - uy * headLen - ux * wing);
+        }
+
+        function draw() {
+            // 1. 기존 프레임 잔상 페이드
+            var prev = g.globalCompositeOperation;
+            g.globalCompositeOperation = "destination-in";
+            g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
+            g.globalCompositeOperation = prev;
+
+            // 2. 버킷별 파티클 렌더링
+            buckets.forEach(function(bucket, i) {
+                if (bucket.length === 0) return;
+
+                var strokeColor = colorStyles[i];
+                g.strokeStyle = strokeColor;
+                g.fillStyle = strokeColor;
+
+                if (preset.buoyMode) {
+                    // 표류 부표(원형 점 + 짧은 이동 선) 모드
+                    g.beginPath();
+                    bucket.forEach(function(particle) {
+                        g.moveTo(particle.x, particle.y);
+                        g.lineTo(particle.xt, particle.yt);
+                    });
+                    g.stroke();
+
+                    g.beginPath();
+                    var radius = 1.1 + (i / Math.max(1, colorStyles.length - 1)) * 1.1;
+                    bucket.forEach(function(particle) {
+                        g.moveTo(particle.xt + radius, particle.yt);
+                        g.arc(particle.xt, particle.yt, radius, 0, Math.PI * 2);
+                        particle.x = particle.xt;
+                        particle.y = particle.yt;
+                    });
+                    g.fill();
+                    return;
+                }
+
+                // 일반 궤적 / 화살표 / 펄스 꼬리 그리기
+                g.beginPath();
+                bucket.forEach(function(particle) {
+                    g.moveTo(particle.x, particle.y);
+                    g.lineTo(particle.xt, particle.yt);
+                    if (preset.arrowHead) {
+                        drawArrowHead(g, particle.x, particle.y, particle.xt, particle.yt);
+                    }
+                    particle.x = particle.xt;
+                    particle.y = particle.yt;
+                });
+                g.stroke();
+
+                // pulse 모드: 선두 헤드 포인트 하이라이트
+                if (preset.headDot) {
+                    g.fillStyle = "rgba(255, 255, 255, 0.85)";
+                    g.beginPath();
+                    bucket.forEach(function(particle) {
+                        g.rect(particle.xt - 0.6, particle.yt - 0.6, 1.2, 1.2);
+                    });
+                    g.fill();
+                }
+            });
+
+            // 다음 프레임 destination-in 페이드를 위해 fillStyle 복원
+            g.fillStyle = fadeFillStyle;
+        }
+
+        (function frame() {
+            try {
+                if (cancel.requested) {
+                    field.release();
+                    return;
+                }
+                evolve();
+                draw();
+                setTimeout(frame, FRAME_RATE);
+            }
+            catch (e) {
+                report.error(e);
+            }
+        })();
+    }
+
+
+
 
     function drawGridPoints(ctx, grid, globe) {
         if (!grid || !globe || !configuration.get("showGridPoints")) return;
@@ -920,6 +1132,9 @@
             globeAgent.submit(buildGlobe, attr);
         });
 
+
+
+
         gridAgent.listenTo(configuration, "change", function() {
             var changed = _.keys(configuration.changedAttributes()), rebuildRequired = false;
 
@@ -932,7 +1147,9 @@
             // Build a new grid if the new overlay type is different from the current one.
             var overlayType = configuration.get("overlayType") || "default";
             if (_.indexOf(changed, "overlayType") >= 0 && overlayType !== "off") {
-                var grids = (gridAgent.value() || {}), primary = grids.primaryGrid, overlay = grids.overlayGrid;
+                var grids = (gridAgent.value() || {});
+                var primary = grids.primaryGrid;
+                var overlay = grids.overlayGrid;
                 if (!overlay) {
                     // Do a rebuild if we have no overlay grid.
                     rebuildRequired = true;
@@ -947,6 +1164,7 @@
                 gridAgent.submit(buildGrids);
             }
         });
+
 
         gridAgent.on("submit", function() {
             showGridDetails(null);
@@ -981,9 +1199,11 @@
         fieldAgent.listenTo(rendererAgent, "start", cancelInterpolation);
         fieldAgent.listenTo(rendererAgent, "redraw", cancelInterpolation);
 
+
         animatorAgent.listenTo(fieldAgent, "update", function(field) {
             animatorAgent.submit(animate, globeAgent.value(), field, gridAgent.value());
         });
+
         animatorAgent.listenTo(rendererAgent, "start", stopCurrentAnimation.bind(null, true));
         animatorAgent.listenTo(gridAgent, "submit", stopCurrentAnimation.bind(null, false));
         animatorAgent.listenTo(fieldAgent, "submit", stopCurrentAnimation.bind(null, false));
@@ -1019,6 +1239,25 @@
             d3.select("#nav-forward-more").attr("title", "+1 Day");
         });
 
+        /*
+
+        d3.select("#particle-style-select").on("change", function() {
+            var normalizedStyle = (this.value || "trail").toLowerCase();
+            configuration.save({"particleStyle": normalizedStyle});
+        });
+
+        configuration.on("change:particleStyle", function() {
+            var field = fieldAgent.value();
+            var grids = gridAgent.value();
+            if (field && grids) {
+                stopCurrentAnimation(true);
+                animatorAgent.submit(animate, globeAgent.value(), field, grids);
+            }
+        });
+
+         */
+
+
         d3.select("#mode-select").on("change", function(event) {
             // 1. 새로 선택된 값 가져오기
             const selectedValue = this.value; // 또는 event.target.value
@@ -1029,13 +1268,25 @@
             if (selectedValue === "Air") {
                 if (configuration.get("param") !== "wind") {
                     stopCurrentAnimation(true);
-                    var wind = {param: "wind", surface: "surface", level: "level", overlayType: "default",  date:"current"}
+                    var wind = {
+                        param: "wind",
+                        surface: "surface",
+                        level: "level",
+                        overlayType: "default",
+                        date:"current"
+                    }
                     configuration.save(wind);
                 }
             } else if (selectedValue === "Prognostic") {
                 if (configuration.get("param") !== "prog") {
                     stopCurrentAnimation(true);
-                    var prog = {param: "prog", surface: "surface", level: "currents", overlayType: "default",  date:"current"};
+                    var prog = {
+                        param: "prog",
+                        surface: "surface",
+                        level: "currents",
+                        overlayType: "default",
+                        date:"current"
+                    };
                     configuration.save(prog);
 /*
                     var attr = _.clone(configuration.attributes);
@@ -1066,7 +1317,13 @@
             } else if (selectedValue === "Ice") {
                 if (configuration.get("param") !== "ice") {
                     stopCurrentAnimation(true);
-                    var ice = { param: "ice", surface: "surface", level: "currents", overlayType: "default", date:"current" };
+                    var ice = {
+                        param: "ice",
+                        surface: "surface",
+                        level: "currents",
+                        overlayType: "default",
+                        date:"current"
+                    };
                     configuration.save(ice);
                 }
             }
@@ -1091,6 +1348,9 @@
                 }
             }
         });
+
+
+
 
         /*
         // Add logic to disable buttons that are incompatible with each other.
@@ -1140,6 +1400,39 @@
             }
         });
 
+
+        /*
+        d3.select("#animate-select").on("change", function() {
+            var value = this.value;
+            switch (value) {
+                case "Currents":
+                    configuration.save({param: "prog", surface: "surface", level: "currents"});
+                    break;
+                case "BarotropicCurrents":
+                    configuration.save({param: "diag", surface: "surface", level: "currents"});
+                    break;
+                case "IceCurrents":
+                    configuration.save({param: "ice", surface: "surface", level: "currents"});
+                    break;
+            }
+        });
+        configuration.on("change", function() {
+            var selectNode = d3.select("#animate-select").node();
+            if (!selectNode) return;
+
+            var value = "Currents";
+
+            for (var i = 0; i < selectNode.options.length; i++) {
+                if (selectNode.options[i].value === value) {
+                    selectNode.selectedIndex = i;
+                    break;
+                }
+            }
+        });
+
+         */
+
+
         // Overlay select element event handler and configuration listener
         d3.select("#overlay-select").on("change", function() {
             var value = this.value;
@@ -1174,34 +1467,6 @@
             } else {
                 value = overlayType;
             }
-
-            for (var i = 0; i < selectNode.options.length; i++) {
-                if (selectNode.options[i].value === value) {
-                    selectNode.selectedIndex = i;
-                    break;
-                }
-            }
-        });
-
-        d3.select("#animate-select").on("change", function() {
-            var value = this.value;
-            switch (value) {
-                case "Currents":
-                    configuration.save({param: "prog", surface: "surface", level: "currents"});
-                    break;
-                case "BarotropicCurrents":
-                    configuration.save({param: "diag", surface: "surface", level: "currents"});
-                    break;
-                case "IceCurrents":
-                    configuration.save({param: "ice", surface: "surface", level: "currents"});
-                    break;
-            }
-        });
-        configuration.on("change", function() {
-            var selectNode = d3.select("#animate-select").node();
-            if (!selectNode) return;
-
-            var value = "Currents";
 
             for (var i = 0; i < selectNode.options.length; i++) {
                 if (selectNode.options[i].value === value) {
@@ -1252,6 +1517,7 @@
                 }
             }
         });
+
         d3.select("#overlay-select-diag").on("change", function() {
             var value = this.value;
             switch (value) {
@@ -1298,8 +1564,6 @@
                 }
             }
         });
-
-
 
         d3.select("#overlay-select-ice").on("change", function() {
             var value = this.value;

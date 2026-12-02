@@ -109,7 +109,6 @@ var products = function() {
     // wind 를 제외한 다른 overlayType 은 default 인 wind를 (matches: _.matches({param: "wind"}),)호출한후 호출한다.
     // 그래서 earthDataServiceUrl 호출시 반드시 overlayType 을 넘겨야 한다.
     var FACTORIES = {
-
         "wind": {
             matches: _.matches({param: "wind"}),
             create: function(attr) {
@@ -164,11 +163,10 @@ var products = function() {
                             [100, [205, 30, 75]]
                         ])
                     },
-                    particles: {velocityScale: 1/60000, maxIntensity: 17}
+                    particles: {velocityScale: 1/60000, maxIntensity: 17, style: "trail"}
                 });
             }
         } ,
-
         "temperature": {
             matches: _.matches({param: "wind", overlayType: "temperature"}),
             create: function(attr) {
@@ -215,7 +213,6 @@ var products = function() {
                 });
             }
         },
-
         "relative_humidity": {
             matches: _.matches({param: "wind", overlayType: "relative_humidity"}),
             create: function(attr) {
@@ -257,7 +254,6 @@ var products = function() {
                 });
             }
         },
-
 
         "prog_currents": {
             matches: _.matches({param: "prog"}),
@@ -302,11 +298,10 @@ var products = function() {
                                 [2.5,  [165, 20, 95]]     // 2.5: 최대 상한 (크림슨/마젠타)
                             ])
                         },
-                        particles: {velocityScale: 1/4400, maxIntensity: 0.7}
+                        particles: {velocityScale: 1/4400, maxIntensity: 0.7, style: "pulse"}
                     });
             }
         },
-
         "prog_temperature": {
             matches: _.matches({param: "prog", overlayType: "prog_temperature"}),
             create: function(attr) {
@@ -350,7 +345,6 @@ var products = function() {
                 });
             }
         },
-
         "prog_salinity": {
             matches: _.matches({param: "prog", overlayType: "prog_salinity"}),
             create: function(attr) {
@@ -392,6 +386,7 @@ var products = function() {
                 });
             }
         },
+
         //순압 유속 (barotropic velocity). 해수면부터 해저면까지 수심 전체에 대해 수직 평균(depth-averaged)을 취한 유속입니다.
         // 밀도 성층화에 의한 수직적인 유속 차이(경압 성분, baroclinic)를 제외한, 해수면 경사나 기압 차이에 의해 물기둥 전체가 동일하게 움직이는 흐름을 나타냅니다.
         //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)
@@ -438,12 +433,10 @@ var products = function() {
                             [1.5,  [215, 30, 75]]     // 1.50 m/s: 최대 상한 (크림슨/마젠타)
                         ])
                     },
-                    particles: {velocityScale: 1/4400, maxIntensity: 0.7}
+                    particles: {velocityScale: 1/4400, maxIntensity: 0.7, style: "arrow"}
                 });
             }
         },
-
-
         //ssh (해수면 고도 / Sea Surface Height, 단위: m)
         "diag_ssh": {
             matches: _.matches({param: "diag", overlayType: "diag_ssh"}),
@@ -611,11 +604,10 @@ var products = function() {
                             [1.5,  [220, 35, 65]]     // 1.5 m/s: 최대 상한 (크림슨/레드)
                         ])
                     },
-                    particles: {velocityScale: 1/4400, maxIntensity: 0.7}
+                    particles: {velocityScale: 1/4400, maxIntensity: 0.7, style: "buoy" }
                 });
             }
         },
-
         "ice_temperature": {
             matches: _.matches({param: "ice", overlayType: "ice_temperature"}),
             create: function(attr) {
@@ -659,7 +651,6 @@ var products = function() {
                 });
             }
         },
-
         "ice_coverage": {
             matches: _.matches({param: "ice", overlayType: "ice_coverage"}),
             create: function(attr) {
@@ -700,7 +691,6 @@ var products = function() {
                 });
             }
         },
-
         "ice_thickness": {
             matches: _.matches({param: "ice", overlayType: "ice_thickness"}),
             create: function(attr) {
@@ -903,8 +893,12 @@ var products = function() {
         };
     }
 
+
+
     function productsFor(attributes) {
-        var attr = _.clone(attributes), results = [];
+        var attr = _.clone(attributes)
+        var results = [];
+
         _.values(FACTORIES).forEach(function(factory) {
             if (factory.matches(attr)) {
                 results.push(factory.create(attr));
@@ -912,6 +906,8 @@ var products = function() {
         });
         return results.filter(µ.isValue);
     }
+
+
 
     return {
         overlayTypes: d3.set(_.keys(FACTORIES)),

@@ -65,14 +65,30 @@
                 </div>
             </div>
             <div class="divider"></div>
+
+            <!--
             <div class="menu-row" >
-                <label for="mode-select">Mode</label><select id="mode-select">
+                <label for="particle-style-select">Particle</label>
+                <select id="particle-style-select">
+                    <option value="trail" selected>Trail</option>
+                    <option value="pulse" >Pulse</option>
+                    <option value="arrow" >Arrow</option>
+                    <option value="buoy" >Buoy</option>
+                </select>
+            </div>
+            -->
+
+
+            <div class="menu-row" >
+                <label for="mode-select">Mode</label>
+                <select id="mode-select">
                     <option id="wind-mode-enable" value="Air" selected>Air</option>
                     <option id="prog-mode-enable" value="Prognostic">Prognostic</option>
                     <option id="diag-mode-enable" value="Diagnostic">Diagnostic</option>
                     <option id="ice-mode-enable" value="Ice">Ice</option>
                 </select>
             </div>
+
             <div class="wind-mode">
                 <div class="menu-row ">
                     <label for="height-select">Height</label><select id="height-select" >
@@ -87,23 +103,27 @@
                     </select>
                 </div>
                 <div class="menu-row">
-                    <label for="overlay-select">Overlay</label><select id="overlay-select">
-                        <option value="None" selected>None</option>
-                        <option value="WindSpeed">WindSpeed</option>
+                    <label for="overlay-select">Overlay</label>
+                    <select id="overlay-select">
+                        <option value="None" >None</option>
+                        <option value="WindSpeed" selected>WindSpeed</option>
                         <option value="Temperature">Temperature</option>
                         <option value="RelativeHumidity">RelativeHumidity</option>
-
                     </select>
                 </div>
             </div>
             <div class="prog-mode">
+                <!--
                 <div class="menu-row ">
-                    <label for="animate-select">Animate</label><select id="animate-select">
+                    <label for="animate-select">Animate</label>
+                    <select id="animate-select">
                         <option value="Currents" selected>Currents</option>
                     </select>
                 </div>
+                -->
                 <div class="menu-row ">
-                    <label for="overlay-select-prog">Overlay</label><select id="overlay-select-prog">
+                    <label for="overlay-select-prog">Overlay</label>
+                    <select id="overlay-select-prog">
                         <option value="None" >None</option>
                         <option value="Currents" selected>Currents</option>
                         <option value="SeaSurfaceTemperature">Temperature</option>
@@ -112,28 +132,35 @@
                 </div>
             </div>
             <div class="diag-mode">
+                <!--
                 <div class="menu-row ">
-                    <label for="animate-select">Animate</label><select id="animate-select">
-                    <option value="BarotropicCurrents" selected>Barotropic Currents</option>
-                </select>
+                    <label for="animate-select">Animate</label>
+                    <select id="animate-select">
+                        <option value="BarotropicCurrents" selected>Barotropic Currents</option>
+                    </select>
                 </div>
+                -->
                 <div class="menu-row ">
-                    <label for="overlay-select-diag">Overlay</label><select id="overlay-select-diag">
-                    <option value="None" >None</option>
-                    <option value="BarotropicCurrents" selected>Barotropic Currents</option>
-                    <option value="SeaSurfaceHeight" >Height</option>
-                    <option value="BoundaryLayerThickness" >Boundary Layer Thickness</option>
-                    <option value="MixedLayerThickness" >Mixed Layer Thickness</option>
-                </select>
+                    <label for="overlay-select-diag">Overlay</label>
+                    <select id="overlay-select-diag">
+                        <option value="None" >None</option>
+                        <option value="BarotropicCurrents" selected>Barotropic Currents</option>
+                        <option value="SeaSurfaceHeight" >Height</option>
+                        <option value="BoundaryLayerThickness" >Boundary Layer Thickness</option>
+                        <option value="MixedLayerThickness" >Mixed Layer Thickness</option>
+                    </select>
                 </div>
             </div>
 
             <div class="ice-mode">
+                <!--
                 <div class="menu-row ">
-                    <label for="animate-select">Animate</label><select id="animate-select">
-                    <option value="IceCurrents" selected>IceCurrents</option>
-                </select>
+                    <label for="animate-select">Animate</label>
+                    <select id="animate-select">
+                        <option value="IceCurrents" selected>IceCurrents</option>
+                    </select>
                 </div>
+                -->
                 <div class="menu-row ">
                     <label for="overlay-select-ice">Overlay</label><select id="overlay-select-ice">
                     <option value="None" >None</option>
