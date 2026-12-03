@@ -340,12 +340,12 @@ def build_header(
         ref_time: str,
         forecast_time: int,
         data_length: int,
+        center_name: str,
 ) -> Dict:
     return {
         "discipline": 10,
         "disciplineName": "Oceanographic products",
-        "center": -3,
-        "centerName": "National Centers for Environmental Prediction",
+        "centerName": center_name,
         "refTime": ref_time,
         "forecastTime": forecast_time,
         "parameterCategory": spec["parameterCategory"],
@@ -539,6 +539,9 @@ def process_ice_file(
                 continue
             grouped_specs.setdefault(spec["output_type"], []).append(spec)
 
+
+        center_name =  ds.attrs.get('institution')
+
         for mt_idx in range(start_idx, end_idx + 1):
             t0 = time.time()
             no_ice_grid_mask = build_no_ice_grid_mask(
@@ -569,6 +572,7 @@ def process_ice_file(
                                     ref_time=ref_time,
                                     forecast_time=forecast_hour,
                                     data_length=len(data),
+                                    center_name=center_name,
                                 ),
                                 "data": data,
                             }
