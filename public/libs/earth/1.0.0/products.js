@@ -116,7 +116,7 @@ var products = function() {
                     field: "vector",
                     type: "wind",
                     description: localize({
-                        name: {en: "Wind"},
+                        name: {en: "Air"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                   paths: [ earthDataServiceUrl(attr, 'wind') ],
@@ -174,7 +174,7 @@ var products = function() {
                     field: "scalar",
                     type: "temperature",
                     description: localize({
-                        name: {en: "Temp"},
+                        name: {en: "Temperature"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -263,7 +263,7 @@ var products = function() {
                         field: "vector",
                         type: "prog_currents",
                         description: localize({
-                            name: {en: "Ocean Currents"},
+                            name: {en: "Ocean"},
                             qualifier: {en: " @ Surface"}
                         }),
                         paths: [ earthDataServiceUrl(attr, 'prog_currents') ],
@@ -309,7 +309,7 @@ var products = function() {
                     field: "scalar",
                     type: "prog_temperature",
                     description: localize({
-                        name: {en: "Temp"},
+                        name: {en: "Temperature"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -399,7 +399,7 @@ var products = function() {
                     field: "vector",
                     type: "diag_currents",
                     description: localize({
-                        name: {en: "Ocean Barotropic Currents"},
+                        name: {en: "Ocean"},
                         qualifier: {en: " @ Surface"}
                     }),
                     paths: [ earthDataServiceUrl(attr, 'diag_currents') ],
@@ -445,7 +445,7 @@ var products = function() {
                     field: "scalar",
                     type: "diag_ssh",
                     description: localize({
-                        name: {en: "Sea Surface Height"},
+                        name: {en: "Height"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -487,7 +487,7 @@ var products = function() {
                     field: "scalar",
                     type: "diag_surface_boundary_layer_thickness",
                     description: localize({
-                        name: {en: "Sea Surface Boundary Layer Thickness"},
+                        name: {en: "BoundaryLayerThickness"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -528,7 +528,7 @@ var products = function() {
                     field: "scalar",
                     type: "diag_mixed_layer_thickness",
                     description: localize({
-                        name: {en: "Sea Mixed Layer Thickness"},
+                        name: {en: "MixedLayerThickness"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -570,7 +570,7 @@ var products = function() {
                     field: "vector",
                     type: "ice_currents",
                     description: localize({
-                        name: {en: "Ice Currents"},
+                        name: {en: "Ice"},
                         qualifier: {en: " @ Surface"}
                     }),
                     paths: [ earthDataServiceUrl(attr, 'ice_currents') ],
@@ -615,7 +615,7 @@ var products = function() {
                     field: "scalar",
                     type: "ice_temperature",
                     description: localize({
-                        name: {en: "Temp"},
+                        name: {en: "Temperature"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -658,7 +658,7 @@ var products = function() {
                     field: "scalar",
                     type: "ice_coverage",
                     description: localize({
-                        name: {en: ""},
+                        name: {en: "Coverage"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
@@ -698,7 +698,7 @@ var products = function() {
                     field: "scalar",
                     type: "ice_thickness",
                     description: localize({
-                        name: {en: "m"},
+                        name: {en: "Thickness"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
                     paths: [ earthDataServiceUrl(attr, attr.overlayType)],
