@@ -12,8 +12,8 @@ var µ = function() {
     var τ = 2 * Math.PI;
     var H = 0.0000360;  // 0.0000360°φ ~= 4m
     var DEFAULT_CONFIG = "current/wind/surface/level/orthographic";
-    var TOPOLOGY = isMobile() ? "/data/earth-topo-mobile.json?v2" : "/data/earth-topo.json?v3";
-
+    //var TOPOLOGY = isMobile() ? "/data/earth-topo-mobile.json?v2" : "/data/earth-topo.json?v3";
+    var TOPOLOGY = "http://192.168.55.6:7788/earth/topo?name=earth-topo";
     /**
      * @returns {Boolean} true if the specified value is truthy.
      */
