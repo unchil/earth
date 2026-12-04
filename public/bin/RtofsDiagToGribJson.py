@@ -683,7 +683,7 @@ def get_first_rtofs_file(files_by_hour: Dict[int, Path]) -> Tuple[int, Path]:
 
 
 
-def insert_payload(conn: sqlite3.Connection) -> None:
+def insert_payload(conn: sqlite3.Connection) -> bool:
     try:
         query_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
                          VALUES (?, ?, ?, ?, ?, ?)
@@ -699,9 +699,33 @@ def insert_payload(conn: sqlite3.Connection) -> None:
         conn.cursor().executemany(query_current, current_data)
         conn.commit()
         print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
+        return True
 
     except Exception as e:
+        conn.rollback()
         print(f"데이터 Insert 중 오류 발생: {e}")
+        return False
+
+
+
+def cleanup_downloaded_files(download_dir: str, mode: str = MODE) -> int:
+    download_path = Path(download_dir)
+    pattern = f"rtofs_glo_*_f???_{mode}.nc"
+    deleted_count = 0
+
+    for file_path in sorted(download_path.glob(pattern)):
+        if not file_path.is_file():
+            continue
+        try:
+            file_path.unlink()
+            deleted_count += 1
+            print(f"[다운로드 파일 삭제 완료] {file_path}")
+        except Exception as e:
+            print(f"[다운로드 파일 삭제 실패] {file_path}: {e}")
+
+    print(f"[정리 완료] {download_path} ({pattern}) 삭제된 파일 수: {deleted_count}개")
+    return deleted_count
+
 
 def validate_land_360(
         land_360: gpd.GeoDataFrame
@@ -851,13 +875,14 @@ def main() -> None:
 
 
     if conn:
-        insert_payload(conn)
-        time_str = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
-        conn.cursor().execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND forecast_time < :forecast_time",
-            {"mode": MODE, "forecast_time": time_str},
-        )
-        conn.commit()
+        if insert_payload(conn):
+            time_str = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
+            conn.cursor().execute(
+                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND forecast_time < :forecast_time",
+                {"mode": MODE, "forecast_time": time_str},
+            )
+            conn.commit()
+            cleanup_downloaded_files(args.download_dir, MODE)
         conn.close()
 
 

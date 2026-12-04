@@ -248,6 +248,10 @@ def main():
 
         print("=== 모든 데이터 다운로드 완료 ===")
 
+        processed_files: List[Path] = []
+        deleted_count = 0
+
+
     if args.type != "download":
         print("=== 디코딩 시작 ===")
 
@@ -273,6 +277,10 @@ def main():
             filename = src_file.name
             f_num = filename[-3:]
             offset_hours = int(f_num)
+
+            file_batch_data = []
+            file_current_data = []
+            db_insert_ok = False
 
             if args.useDb == "Y":
                 mode = "air"
@@ -333,21 +341,35 @@ def main():
                                          ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
                         grib2json = excluded.grib2json"""
                     cursor.executemany(query_batch, batch_data)
-                    conn.commit()
 
                     query_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
                                        VALUES (?, ?, ?, ?, ?, ?)
                                            ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
                         grib2json = excluded.grib2json"""
                     cursor.executemany(query_current, current_data)
-                    conn.commit()
 
+                    conn.commit()
+                    db_insert_ok = True
                     print(f">> {filename}: 데이터가 Insert 되었습니다.")
                 except Exception as e:
-                    print(f"데이터 Insert 중 오류 발생: {e}")
+                    if conn:
+                        conn.rollback()
+                    print(f"데이터 Insert 중 오류 발생 ({filename}): {e}")
+
+            if db_insert_ok:
+                try:
+                    src_file.unlink()
+                    deleted_count += 1
+                    processed_files.append(src_file)
+                    print(f">> 다운로드 파일 삭제 완료: {src_file}")
+                except Exception as del_err:
+                    print(f"다운로드 파일 삭제 실패 ({src_file}): {del_err}")
 
         if conn:
-            print(f">> Earth_Tbl:{len(batch_data)}, Earth_Current_Tbl:{len(current_data)} 데이터가 일괄 삽입되었습니다.")
+            print(
+                f">> Earth_Tbl:{len(batch_data)}, Earth_Current_Tbl:{len(current_data)} "
+                f"데이터가 일괄 삽입되었습니다. (삭제된 파일: {deleted_count}개)"
+            )
             conn.close()
 
         print("=== 모든 데이터 디코딩 완료 ===")

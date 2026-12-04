@@ -83,26 +83,14 @@
             <div class="menu-row" >
                 <label for="mode-select">Mode</label>
                 <select id="mode-select">
-                    <option id="wind-mode-enable" value="Air" selected>Air</option>
+                    <option id="wind-mode-enable" value="Air" selected>Atmosphere</option>
                     <option id="prog-mode-enable" value="Prognostic">Ocean Prognostic</option>
                     <option id="diag-mode-enable" value="Diagnostic">Ocean Diagnostic</option>
-                    <option id="ice-mode-enable" value="Ice">Ice</option>
+                    <option id="ice-mode-enable" value="Ice">Polar Glaciers</option>
                 </select>
             </div>
 
             <div class="wind-mode">
-                <div class="menu-row ">
-                    <label for="height-select">Height</label><select id="height-select" >
-                        <option id="surface-level" value="Sfc" selected>Sfc</option>
-                        <option id="isobaric-1000hPa" value="1000">1000 hPa</option>
-                        <option id="isobaric-850hPa" value="850">850 hPa</option>
-                        <option id="isobaric-700hPa" value="700">700 hPa</option>
-                        <option id="isobaric-500hPa" value="500">500 hPa</option>
-                        <option id="isobaric-250hPa" value="250">250 hPa</option>
-                        <option id="isobaric-70hPa" value="70">70 hPa</option>
-                        <option id="isobaric-10hPa" value="10">10 hPa</option>
-                    </select>
-                </div>
                 <div class="menu-row">
                     <label for="overlay-select">Overlay</label>
                     <select id="overlay-select">
@@ -111,6 +99,18 @@
                         <option value="Temperature">Temperature</option>
                         <option value="RelativeHumidity">RelativeHumidity</option>
                     </select>
+                </div>
+                <div class="menu-row ">
+                    <label for="height-select">Height</label><select id="height-select" >
+                    <option id="surface-level" value="Sfc" selected>Surface</option>
+                    <option id="isobaric-1000hPa" value="1000">1000 hPa</option>
+                    <option id="isobaric-850hPa" value="850">850 hPa</option>
+                    <option id="isobaric-700hPa" value="700">700 hPa</option>
+                    <option id="isobaric-500hPa" value="500">500 hPa</option>
+                    <option id="isobaric-250hPa" value="250">250 hPa</option>
+                    <option id="isobaric-70hPa" value="70">70 hPa</option>
+                    <option id="isobaric-10hPa" value="10">10 hPa</option>
+                </select>
                 </div>
             </div>
             <div class="prog-mode">
@@ -146,7 +146,7 @@
                     <select id="overlay-select-diag">
                         <option value="None" >None</option>
                         <option value="BarotropicCurrents" selected>Barotropic Currents</option>
-                        <option value="SeaSurfaceHeight" >Height</option>
+                        <option value="SeaSurfaceHeight" >Sea Surface Height</option>
                         <option value="BoundaryLayerThickness" >Boundary Layer Thickness</option>
                         <option value="MixedLayerThickness" >Mixed Layer Thickness</option>
                     </select>
