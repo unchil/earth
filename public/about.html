@@ -85,53 +85,6 @@
         <dd>~26,500 m, even more stratosphere</dd>
     </dl>
 
-    <h3 id="waves">about ocean waves</h3>
-    <p><a href="https://en.wikipedia.org/wiki/Significant_wave_height">Significant Wave Height</a> is the average height of the highest 1/3 of waves at a particular point in the ocean. There&#39;s a <a href="http://www.vos.noaa.gov/MWL/apr_06/waves.shtml">great writeup here</a> describing what this means.</p>
-    <p><a href="https://en.wikipedia.org/wiki/Frequency">Peak Wave Period</a> is the (inverse) frequency of the most energetic waves passing through a particular point, whether wind generated or swells. Certainly, there are many more groups of waves moving through an area, each in different directions, but trying to show them all rapidly becomes complex. Instead, we show the one wave group contributing the most energy. This has the effect, though, of creating &quot;boundaries&quot; between regions of ocean where the #1 wave group suddenly switches to second place. Often these boundaries represent swell fronts, but other times they are just artifacts of the ranking mechanism.</p>
-
-    <h3 id="co2">about CO<sub>2</sub> concentrations<br/>for dates earlier than 2017-01-24 04:30 UTC</h3>
-    <p>While implementing the visualization of CO<sub>2</sub> surface concentration, I noticed the <a href="http://gmao.gsfc.nasa.gov/GEOS/">NASA GEOS-5 model</a> reports a global mean concentration that differs significantly from widely reported numbers. For example, from the run at 2015-11-23 00:00 UTC, the global mean is only 368 ppmv whereas CO<sub>2</sub> observatories <a href="http://www.esrl.noaa.gov/gmd/ccgg/trends/weekly.html">report concentrations closer to 400 ppmv</a>. GEOS-5 was constructed in the 2000s, so perhaps the model does not account for accumulation of atmospheric CO<sub>2</sub> over time? This is simply speculation. I am just not certain.</p>
-    <p>To bring the GEOS-5 results closer to contemporary numbers, I have added a uniform offset of +32 ppmv, increasing the global mean to 400 ppmv. This is not scientifically valid, but it does allow the visualization to become illustrative of the discussion occurring today around atmospheric CO<sub>2</sub>. Without question, I would welcome a more rigorous approach or an explanation why the GEOS-5 model produces the data that it does.</p>
-    <p>From 2017-01-24 04:30 UTC, this adjustment is no longer necessary because GEOS-5 appears to have been upgraded.</p>
-
-    <h3 id="aot">about aerosols and extinction</h3>
-    <p>An <a href="https://en.wikipedia.org/wiki/Aerosol">aerosol</a> is air containing particles. Common particles are dust, smoke, soot, and water droplets (clouds). These particles affect sunlight primarily through absorption and scattering, which combine to reduce the amount of light reaching the ground. This loss of light as it passes through the atmosphere is called <a href="https://aty.sdsu.edu/explain/extinction/extintro.html">extinction</a>.</p>
-    <p>One common measure of extinction is <a href="https://en.wikipedia.org/wiki/Optical_depth">aerosol optical thickness</a> (AOT), which is (the log of) the ratio between the power of incoming light and the power of transmitted light. This helps us understand how &quot;thick&quot; the air is with particulates.</p>
-
-    <h3 id="firms">about active fire data</h3>
-    <p>
-        Fire data is a combination of <a href="https://en.wikipedia.org/wiki/Visible_Infrared_Imaging_Radiometer_Suite">VIIRS</a> 375m NRT (NOAA-20) and VIIRS 375m NRT (Suomi NPP) active fire products. Each fire detection data point contains the time of detection (when the satellite made the measurement) and the Fire Radiative Power (FRP) in units of megawatts (MW). For more information on how to interpret the readings, see the <a href="https://www.earthdata.nasa.gov/data/tools/firms/faq">FIRMS FAQ</a> and the detailed discussion of <a href="https://earthdata.nasa.gov/earth-observation-data/near-real-time/firms/viirs-i-band-active-fire-data">VIIRS I-Band 375 m Active Fire Data</a>.
-    </p>
-    <p>
-        We acknowledge the use of data and/or imagery from NASA&#39;s <a href="https://earthdata.nasa.gov/firms">Fire Information for Resource Management System</a> (FIRMS), part of NASA&#39;s Earth Observing System Data and Information System (EOSDIS).
-    </p>
-
-</main>
-
-<div hidden>
-
-    <svg>
-        <symbol id="fa-bluesky" viewBox="0 0 576 512">
-            <path fill="currentColor" d="m408 295-10-2 10 2zm-120-68c-26-51-97-145-163-192C62-9 38-2 22 6 3 14 0 42 0 58s9 136 15 156c20 66 89 88 153 81l10-2-10 2c-94 14-177 48-68 170 121 124 165-27 188-104 23 77 49 223 186 104 102-104 28-156-66-170l-10-2 10 2c64 7 133-15 153-81 6-20 15-139 15-156s-3-44-22-52c-15-8-40-15-103 29a642 642 0 0 0-163 192z"></path>
-        </symbol>
-        <symbol id="fa-facebook" viewBox="0 0 512 512">
-            <path fill="currentColor" d="M512 256a256 256 0 1 0-318 249V334h-53v-78h53v-34c0-87 40-127 125-127 16 0 44 3 56 6v71l-30-1c-42 0-58 16-58 57v28h84l-15 78h-69v176a256 256 0 0 0 225-254z"></path>
-        </symbol>
-        <symbol id="fa-instagram" viewBox="0 0 448 512">
-            <path fill="currentColor" d="M224.1 141c-63.6 0-114.9 51.3-114.9 114.9s51.3 114.9 114.9 114.9S339 319.5 339 255.9 287.7 141 224.1 141zm0 189.6c-41.1 0-74.7-33.5-74.7-74.7s33.5-74.7 74.7-74.7 74.7 33.5 74.7 74.7-33.6 74.7-74.7 74.7zm146.4-194.3c0 14.9-12 26.8-26.8 26.8a26.8 26.8 0 1126.8-26.8zm76.1 27.2c-1.7-35.9-9.9-67.7-36.2-93.9-26.2-26.2-58-34.4-93.9-36.2-37-2.1-147.9-2.1-184.9 0-35.8 1.7-67.6 9.9-93.9 36.1s-34.4 58-36.2 93.9c-2.1 37-2.1 147.9 0 184.9 1.7 35.9 9.9 67.7 36.2 93.9s58 34.4 93.9 36.2c37 2.1 147.9 2.1 184.9 0 35.9-1.7 67.7-9.9 93.9-36.2 26.2-26.2 34.4-58 36.2-93.9 2.1-37 2.1-147.8 0-184.8zM398.8 388a75.63 75.63 0 01-42.6 42.6c-29.5 11.7-99.5 9-132.1 9s-102.7 2.6-132.1-9A75.63 75.63 0 0149.4 388c-11.7-29.5-9-99.5-9-132.1s-2.6-102.7 9-132.1A75.63 75.63 0 0192 81.2c29.5-11.7 99.5-9 132.1-9s102.7-2.6 132.1 9a75.63 75.63 0 0142.6 42.6c11.7 29.5 9 99.5 9 132.1s2.7 102.7-9 132.1z"></path>
-        </symbol>
-        <symbol id="fa-newspaper" viewBox="0 0 512 512">
-            <path fill="currentColor" d="M168 80c-13 0-24 11-24 24v304c0 8-1 17-4 24h300c13 0 24-11 24-24V104c0-13-11-24-24-24H168zM72 480c-40 0-72-32-72-72V112a24 24 0 1 1 48 0v296a24 24 0 1 0 48 0V104c0-40 32-72 72-72h272c40 0 72 32 72 72v304c0 40-32 72-72 72H72zm104-344c0-13 11-24 24-24h96c13 0 24 11 24 24v80c0 13-11 24-24 24h-96c-13 0-24-11-24-24v-80zm200-24h32a24 24 0 1 1 0 48h-32a24 24 0 1 1 0-48zm0 80h32a24 24 0 1 1 0 48h-32a24 24 0 1 1 0-48zm-176 80h208a24 24 0 1 1 0 48H200a24 24 0 1 1 0-48zm0 80h208a24 24 0 1 1 0 48H200a24 24 0 1 1 0-48z"></path>
-        </symbol>
-        <symbol id="fa-youtube" viewBox="0 0 576 512">
-            <path fill="currentColor" d="M550 124c-7-24-25-42-49-49-42-11-213-11-213-11S117 64 75 75c-24 7-42 25-49 49-11 43-11 132-11 132s0 90 11 133c7 23 25 41 49 48 42 11 213 11 213 11s171 0 213-11c24-7 42-25 49-48 11-43 11-133 11-133s0-89-11-132zM232 338V175l143 81-143 82z"></path>
-        </symbol>
-        <symbol id="ko-fi-mug" viewBox="0 0 620 496">
-            <path d="M611 171c-9-44-33-72-57-89-26-18-56-27-87-27H27C12 55 6 70 6 77v5S5 277 7 381c4 61 65 61 65 61l297-1 14-2c54-14 60-65 59-93 110 6 188-71 169-175M487 272c-24 3-43 1-43 1V129h29a66 66 0 0166 67c0 48-25 67-52 76" fill="#fff"/>
-            <path d="M221 361c5 3 8 0 8 0s70-64 102-101c28-33 30-88-19-109-48-21-87 24-87 24-35-37-87-36-111-10s-15 69 3 94c16 23 90 89 102 100l2 2" fill="#f14255"/>
-        </symbol>
-    </svg>
-
 </div>
 </body>
 </html>
