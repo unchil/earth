@@ -45,17 +45,31 @@
         overlays show another dimension of data using color across each selected mode
     </p>
 
+    <h3>data sources</h3>
+    <p>
+        operational model outputs are sourced from <a href="https://nomads.ncep.noaa.gov/" target="_blank" rel="noopener noreferrer">NOAA NCEP NOMADS</a> (National Operational Model Archive and Distribution System)<br>
+        directories are organized by forecast cycle date (<code>YYYYMMDD</code>) and run hour
+    </p>
+    <dl class="credit-roll shift-left">
+        <dt>NOMADS</dt>
+        <dd><a href="https://nomads.ncep.noaa.gov/" target="_blank" rel="noopener noreferrer">nomads.ncep.noaa.gov</a> — NOAA/NCEP operational forecast server (HTTP/HTTPS, GRIB filter, OPeNDAP)</dd>
+        <dt>GFS (prod)</dt>
+        <dd><a href="https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/" target="_blank" rel="noopener noreferrer">gfs/prod</a> — Global Forecast System GRIB2 atmospheric products (<code>gfs.YYYYMMDD/CC/atmos/</code>, 00/06/12/18Z cycles)</dd>
+        <dt>RTOFS (prod)</dt>
+        <dd><a href="https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/" target="_blank" rel="noopener noreferrer">rtofs/prod</a> — Global Real-Time Ocean Forecast System NetCDF products (<code>rtofs.YYYYMMDD/</code>, prognostic/diagnostic/ice)</dd>
+    </dl>
+
     <h3>atmosphere (air)</h3>
     <p>
         atmospheric vector flow and scalar overlays across pressure levels or surface
     </p>
     <dl class="credit-roll shift-left">
         <dt>Air</dt>
-        <dd>wind vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dd>wind vector speed and direction (m/s, km/h, kn, mph; scale: 0 to 100 m/s)</dd>
         <dt>Temperature</dt>
-        <dd>air temperature at selected level (K, °C, °F)</dd>
+        <dd>air temperature at selected level (K, °C, °F; scale: 193 to 328 K)</dd>
         <dt>Relative Humidity</dt>
-        <dd>relative humidity at selected level (%)</dd>
+        <dd>relative humidity at selected level (%; scale: 0 to 100 %)</dd>
     </dl>
 
     <h3>ocean prognostic (prog)</h3>
@@ -64,11 +78,11 @@
     </p>
     <dl class="credit-roll shift-left">
         <dt>Ocean</dt>
-        <dd>surface ocean current vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dd>surface ocean current vector speed and direction (m/s, km/h, kn, mph; scale: 0 to 2.5 m/s)</dd>
         <dt>Temperature</dt>
-        <dd>sea surface temperature (°C)</dd>
+        <dd>sea surface temperature (°C; scale: -2.5 to 35 °C)</dd>
         <dt>Salinity</dt>
-        <dd>sea surface salinity (psu)</dd>
+        <dd>sea surface salinity (psu; scale: 0 to 45 psu)</dd>
     </dl>
 
     <h3>ocean diagnostic (diag)</h3>
@@ -77,13 +91,13 @@
     </p>
     <dl class="credit-roll shift-left">
         <dt>Ocean</dt>
-        <dd>depth-averaged barotropic current vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dd>depth-averaged barotropic current vector speed and direction (m/s, km/h, kn, mph; scale: 0 to 1.5 m/s)</dd>
         <dt>Height</dt>
-        <dd>sea surface height anomaly (m)</dd>
+        <dd>sea surface height anomaly (m; scale: -1.5 to 1.5 m)</dd>
         <dt>BoundaryLayerThickness</dt>
-        <dd>sea surface boundary layer thickness (m)</dd>
+        <dd>sea surface boundary layer thickness (m; scale: 0 to 300 m)</dd>
         <dt>MixedLayerThickness</dt>
-        <dd>sea mixed layer thickness (m)</dd>
+        <dd>sea mixed layer thickness (m; scale: 0 to 300 m)</dd>
     </dl>
 
     <h3>polar glaciers (ice)</h3>
@@ -92,13 +106,13 @@
     </p>
     <dl class="credit-roll shift-left">
         <dt>Ice</dt>
-        <dd>sea ice drift vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dd>sea ice drift vector speed and direction (m/s, km/h, kn, mph; scale: 0 to 1.5 m/s)</dd>
         <dt>Temperature</dt>
-        <dd>sea ice temperature (°C, °F, K)</dd>
+        <dd>sea ice temperature (°C, °F, K; scale: -40 to 0 °C)</dd>
         <dt>Coverage</dt>
-        <dd>sea ice concentration / coverage fraction (0.0 to 1.0)</dd>
+        <dd>sea ice concentration / coverage fraction (scale: 0 to 1)</dd>
         <dt>Thickness</dt>
-        <dd>sea ice thickness (m)</dd>
+        <dd>sea ice thickness (m; scale: 0 to 2 m)</dd>
     </dl>
 
     <h3>pressure levels</h3>
