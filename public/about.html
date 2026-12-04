@@ -29,44 +29,84 @@
     }catch(e){console.error(e)}}();</script>
 
 
-
     <link rel="stylesheet" type="text/css" href="./styles/styles_about.css"/>
-
-
 </head>
 <body>
 <main>
 
     <a href="./index.html">Go Back</a>
 
-    <p>"earth" can be found on GitHub at  <a href="https://github.com/cambecc/earth" target="_blank" rel="noopener noreferrer">Original source Github</a>.</p>
-    <p>A customized instance of "earth" is available at  <a href="https://earth.nullschool.net/" target="_blank" rel="noopener noreferrer">earth Website</a>.</p>
+    <p>"earth" can be found on GitHub at <a href="https://github.com/cambecc/earth" target="_blank" rel="noopener noreferrer">Original source Github</a>.</p>
+    <p>A customized instance of "earth" is available at <a href="https://earth.nullschool.net/" target="_blank" rel="noopener noreferrer">earth Website</a>.</p>
 
     <h2>about the data</h2>
     <p>
-        the &quot;Surface&quot; layer represents conditions at ground or water level<br>this layer follows the contours of mountains, valleys, etc.
+        the &quot;Surface&quot; layer represents conditions at ground or water level<br>
+        overlays show another dimension of data using color across each selected mode
     </p>
+
+    <h3>atmosphere (air)</h3>
     <p>
-        overlays show another dimension of data using color<br>some overlays are valid at a specific height<br>while others are valid for the entire thickness of the atmosphere
+        atmospheric vector flow and scalar overlays across pressure levels or surface
     </p>
     <dl class="credit-roll shift-left">
-        <dt>Wind</dt>
-        <dd>
-            wind speed at specified height
-        </dd>
-        <dt>Temp</dt>
-        <dd>
-            temperature at specified height
-        </dd>
-        <dt>RH</dt>
-        <dd>
-            relative humidity at specified height
-        </dd>
+        <dt>Air</dt>
+        <dd>wind vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dt>Temperature</dt>
+        <dd>air temperature at selected level (K, °C, °F)</dd>
+        <dt>Relative Humidity</dt>
+        <dd>relative humidity at selected level (%)</dd>
+    </dl>
+
+    <h3>ocean prognostic (prog)</h3>
+    <p>
+        prognostic ocean state variables at surface
+    </p>
+    <dl class="credit-roll shift-left">
+        <dt>Ocean</dt>
+        <dd>surface ocean current vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dt>Temperature</dt>
+        <dd>sea surface temperature (°C)</dd>
+        <dt>Salinity</dt>
+        <dd>sea surface salinity (psu)</dd>
+    </dl>
+
+    <h3>ocean diagnostic (diag)</h3>
+    <p>
+        diagnostic ocean circulation and vertical layer structure at surface
+    </p>
+    <dl class="credit-roll shift-left">
+        <dt>Ocean</dt>
+        <dd>depth-averaged barotropic current vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dt>Height</dt>
+        <dd>sea surface height anomaly (m)</dd>
+        <dt>BoundaryLayerThickness</dt>
+        <dd>sea surface boundary layer thickness (m)</dd>
+        <dt>MixedLayerThickness</dt>
+        <dd>sea mixed layer thickness (m)</dd>
+    </dl>
+
+    <h3>polar glaciers (ice)</h3>
+    <p>
+        sea ice drift and physical ice properties at surface
+    </p>
+    <dl class="credit-roll shift-left">
+        <dt>Ice</dt>
+        <dd>sea ice drift vector speed and direction (m/s, km/h, kn, mph)</dd>
+        <dt>Temperature</dt>
+        <dd>sea ice temperature (°C, °F, K)</dd>
+        <dt>Coverage</dt>
+        <dd>sea ice concentration / coverage fraction (0.0 to 1.0)</dd>
+        <dt>Thickness</dt>
+        <dd>sea ice thickness (m)</dd>
     </dl>
 
     <h3>pressure levels</h3>
     <p>
-        atmospheric pressure corresponds roughly to altitude<br>several pressure layers are meteorologically interesting<br>they show data assuming the earth is completely smooth<br>note: 1 hectopascal (hPa) = 1 millibar (mb)
+        atmospheric pressure corresponds roughly to altitude<br>
+        several pressure layers are meteorologically interesting<br>
+        they show data assuming the earth is completely smooth<br>
+        note: 1 hectopascal (hPa) = 1 millibar (mb)
     </p>
     <dl class="credit-roll shift-left">
         <dt>1000 hPa</dt>
@@ -85,6 +125,6 @@
         <dd>~26,500 m, even more stratosphere</dd>
     </dl>
 
-</div>
+</main>
 </body>
 </html>
