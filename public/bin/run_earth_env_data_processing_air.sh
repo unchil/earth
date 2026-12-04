@@ -20,6 +20,8 @@ cd "${BIN_DIR}"
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] gfs_Collector.py 시작 (python=${PYTHON_BIN})"
 "${PYTHON_BIN}" "${BIN_DIR}/gfs_Collector.py"
+
+
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] gfs_Collector.py 정상 종료"
 
 exit 0
