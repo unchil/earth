@@ -12,9 +12,8 @@
 ![earth preview](https://github.com/unchil/earth/blob/77989d56ac8be5f1793788daf3f13c22657b85f7/public/screenshot/screenshot.gif?raw=true)
 
 
-## Topology file currently in use
-https://github.com/unchil/earth/blob/42a925543d10453a46623917050cea3733238d25/public/topo/earth-topo.json
-
+### Topology file currently in use
+***[earth-topo](https://github.com/unchil/earth/blob/42a925543d10453a46623917050cea3733238d25/public/topo/earth-topo.json)***
 
 ## About the Data
 
