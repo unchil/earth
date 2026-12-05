@@ -1,15 +1,14 @@
 # earth
 
-
 ### Project Origin & Configuration Note
 ***"earth" can be found on GitHub at https://github.com/cambecc/earth. This is a copied project.***  
-**NOTE: the location of `dev-server.js` has changed from `{repository}/server/` to `{repository}/`**  
-"earth" is a project to visualize global weather and ocean conditions.  
-A customized instance of "earth" is available at https://earth.nullschool.net/.
+***"earth" is a project to visualize global weather and ocean conditions.***
+**A customized instance of "earth" is available at https://earth.nullschool.net/.**
 
 ---
 
-### ScreenShot
+
+## A newly customized screenShot in my repository 
 ![earth preview](https://github.com/unchil/earth/blob/77989d56ac8be5f1793788daf3f13c22657b85f7/public/screenshot/screenshot.gif?raw=true)
 
 ## About the Data
