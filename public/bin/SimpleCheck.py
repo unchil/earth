@@ -24,11 +24,10 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("남반구 (남극 내륙)", Point( 240.00, -87.00), True),
     ("남반구 (남극 내륙)", Point( 360.00, -87.00), True),
     ("남반구 (남극 해빙)", Point( 162.77, -84.76), False),
+    ("남반구 (남극 해빙)", Point( 128.14, -85.23), False),
 ]
 def load_land_360_safe(topojson_path: str):
     gdf = gpd.read_file(topojson_path, layer="land")
-
-
 
 
     def _fill_antarctica_south_pole(
@@ -97,6 +96,9 @@ def load_land_360_safe(topojson_path: str):
     all_parts = shapely.make_valid([*east_part, *west_shifted], method="structure")
     land_360 = shapely.union_all(all_parts, grid_size=1e-7)
     land_360 = _fill_antarctica_south_pole(land_360)
+
+
+
     return land_360
 
 
