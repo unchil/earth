@@ -11,6 +11,11 @@
 ## A newly customized screenShot in my repository 
 ![earth preview](https://github.com/unchil/earth/blob/77989d56ac8be5f1793788daf3f13c22657b85f7/public/screenshot/screenshot.gif?raw=true)
 
+
+## Topology file currently in use
+https://github.com/unchil/earth/blob/42a925543d10453a46623917050cea3733238d25/public/topo/earth-topo.json
+
+
 ## About the Data
 
 The **"Surface"** layer represents conditions at ground or water level. Overlays show another dimension of data using color across each selected mode.
