@@ -9,8 +9,8 @@ A customized instance of "earth" is available at https://earth.nullschool.net/.
 
 ---
 
+### ScreenShot
 ![earth preview](https://github.com/unchil/earth/blob/77989d56ac8be5f1793788daf3f13c22657b85f7/public/screenshot/screenshot.gif?raw=true)
-
 
 ## About the Data
 
@@ -98,7 +98,7 @@ The `public/bin/` directory contains scripts that fetch and transform atmospheri
 | `RtofsIceToGribJson.py` | **RTOFS NetCDF `ice` Regridding & GRIB JSON Conversion** |
 | `RtofsProgToGribJson.py` | **RTOFS NetCDF `prog` Regridding & GRIB JSON Conversion** |
 | `RtofsDiagToGribJson.py` | **RTOFS NetCDF `diag` Regridding & GRIB JSON Conversion** |
-| `run_rtofs_pipeline.sh` | **RTOFS Pipeline Wrapper Script**<br>- Runs `RtofsCollector.py` sequentially and executes `diag`, `prog`, and `ice` converters in parallel upon successful completion (scheduled via `launchd`) |
+
 
 
 
