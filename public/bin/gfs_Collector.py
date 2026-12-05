@@ -295,7 +295,7 @@ def main():
                                 "indexpath": "",
                             },
                     ) as ds:
-                        center_name = ds.attrs.get("GRIB_centreDescription", "US National Weather Service - NCEP")
+                        center_name = ds.attrs.get("GRIB_centreDescription", "")
                         ref_time = pd.to_datetime(ds["time"].values).strftime("%Y-%m-%dT%H:%M:%S.000Z")
                         valid_time = pd.to_datetime(ds["valid_time"].values).strftime("%Y%m%d%H")
                         forecast_time = int(ds["step"].values / np.timedelta64(1, "h"))
