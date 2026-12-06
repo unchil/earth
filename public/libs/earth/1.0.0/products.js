@@ -167,12 +167,12 @@ var products = function() {
                 });
             }
         } ,
-        "temperature": {
-            matches: _.matches({param: "wind", overlayType: "temperature"}),
+        "air_temperature": {
+            matches: _.matches({param: "wind", overlayType: "air_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "temperature",
+                    type: "air_temperature",
                     description: localize({
                         name: {en: "Temperature"},
                         qualifier: {en: " @ " + describeSurface(attr)}

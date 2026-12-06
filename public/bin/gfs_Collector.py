@@ -22,44 +22,6 @@ DIR_DOWNLOAD = Path("/Library/WebServer/Documents/data/download")
 
 # RtofsInterpToGribJson2.py의 PROG_VARIABLE_SPECS 구조를 적용한 GFS 변수 스펙
 # output_type이 동일한 항목(u, v -> "wind")은 하나의 payload 리스트로 병합됨
-GFS_VARIABLE_SPECS: List[Dict] = [
-    {
-        "name": "u",
-        "output_type": "wind",
-        "parameterCategory": 2,
-        "parameterCategoryName": "Momentum",
-        "parameterNumber": 2,
-        "parameterNumberName": "U-component_of_wind",
-        "parameterUnit": "m.s-1",
-    },
-    {
-        "name": "v",
-        "output_type": "wind",
-        "parameterCategory": 2,
-        "parameterCategoryName": "Momentum",
-        "parameterNumber": 3,
-        "parameterNumberName": "V-component_of_wind",
-        "parameterUnit": "m.s-1",
-    },
-    {
-        "name": "t",
-        "output_type": "temperature",
-        "parameterCategory": 0,
-        "parameterCategoryName": "Temperature",
-        "parameterNumber": 0,
-        "parameterNumberName": "Temperature",
-        "parameterUnit": "K",
-    },
-    {
-        "name": "r",
-        "output_type": "relative_humidity",
-        "parameterCategory": 1,
-        "parameterCategoryName": "Moisture",
-        "parameterNumber": 1,
-        "parameterNumberName": "Relative_humidity",
-        "parameterUnit": "%",
-    },
-]
 
 
 def fetch_url(url):
@@ -115,38 +77,31 @@ def get_last_data(max_retry: int, date_str: str) -> tuple[str, str, str]:
 
 def build_gfs_header(
         spec: Dict,
-        ds: xr.Dataset,
-        var_name: str,
+        da: xr.Dataset,
         center_name: str,
         ref_time: str,
         forecast_time: int,
-        surface1_value: float,
+        surface_value: float,
 ) -> Dict:
-    da = ds[var_name]
     shape = da.shape
     number_points = da.values.flatten().size
     la2 = float(da.latitude.values.min())
     la1 = float(da.latitude.values.max())
     lo1 = float(da.longitude.values.min())
     lo2 = float(da.longitude.values.max())
+    surfaceName = da.attrs.get("GRIB_typeOfLevel")
+    parameterName = spec["parameterName"]
+    parameterUnit = spec["parameterUnit"]
 
     return {
-        "discipline": 0,
-        "disciplineName": "Meteorological products",
-        "center": 7,
-        "centerName": center_name,
+        "parameterName": parameterName,
+        "parameterUnit": parameterUnit,
         "refTime": ref_time,
         "forecastTime": forecast_time,
-        "parameterCategory": spec["parameterCategory"],
-        "parameterCategoryName": spec["parameterCategoryName"],
-        "parameterNumber": spec["parameterNumber"],
-        "parameterNumberName": spec["parameterNumberName"],
-        "parameterUnit": spec["parameterUnit"],
-        "surface1Type": 100,
-        "surface1TypeName": "Isobaric surface",
-        "surface1Value": surface1_value,
+        "surfaceName": surfaceName,
+        "surfaceValue": surface_value,
+        "centerName": center_name,
         "numberPoints": number_points,
-        "winds": "true",
         "nx": shape[1],
         "ny": shape[0],
         "basicAngle": 0,
@@ -287,6 +242,7 @@ def main():
                 surface = "isobaric"
 
                 for level in levels:
+
                     with xr.open_dataset(
                             src_file,
                             engine="cfgrib",
@@ -295,11 +251,22 @@ def main():
                                 "indexpath": "",
                             },
                     ) as ds:
+
+                        GFS_VARIABLE_SPECS = [
+                            {
+                                "name": var,
+                                "output_type": "wind" if var in ["u", "v"] else ds.data_vars[var].attrs.get("GRIB_cfName", "unknown"),
+                                "parameterName": ds.data_vars[var].attrs.get("GRIB_name", "unknown"),
+                                "parameterUnit": ds.data_vars[var].attrs.get("GRIB_units", "unknown"),
+                            }
+                            for var in ds.data_vars
+                        ]
+
                         center_name = ds.attrs.get("GRIB_centreDescription", "")
                         ref_time = pd.to_datetime(ds["time"].values).strftime("%Y-%m-%dT%H:%M:%S.000Z")
                         valid_time = pd.to_datetime(ds["valid_time"].values).strftime("%Y%m%d%H")
                         forecast_time = int(ds["step"].values / np.timedelta64(1, "h"))
-                        surface1_value = float(ds["isobaricInhPa"].item()) * 100
+                        surface_value = float(ds["isobaricInhPa"].item()) * 100
 
                         # output_type 기준으로 스펙 그룹화 (u, v -> "wind" 하나로 묶임)
                         grouped_specs: Dict[str, List[Dict]] = {}
@@ -317,12 +284,11 @@ def main():
                                 data = [round(float(x), 5) for x in ds[var_name].values.flatten()]
                                 header = build_gfs_header(
                                     spec=spec,
-                                    ds=ds,
-                                    var_name=var_name,
+                                    da=ds[var_name],
                                     center_name=center_name,
                                     ref_time=ref_time,
                                     forecast_time=forecast_time,
-                                    surface1_value=surface1_value,
+                                    surface_value=surface_value,
                                 )
                                 payload.append({"header": header, "data": data})
 

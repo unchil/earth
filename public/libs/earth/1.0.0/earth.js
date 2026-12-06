@@ -1422,7 +1422,7 @@
                     configuration.save({param: "wind", overlayType: "default"});
                     break;
                 case "Temperature":
-                    configuration.save({overlayType: "temperature"});
+                    configuration.save({overlayType: "air_temperature"});
                     break;
                 case "RelativeHumidity":
                     configuration.save({overlayType: "relative_humidity"});
