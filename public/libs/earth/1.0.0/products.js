@@ -752,11 +752,6 @@ var products = function() {
     };
 
 
-
-    function dataSource(header) {
-        return header.centerName
-    }
-
     function bilinearInterpolateScalar(x, y, g00, g10, g01, g11) {
         var rx = (1 - x);
         var ry = (1 - y);
@@ -778,13 +773,9 @@ var products = function() {
      *     [
      *       {
      *         "header": {
+     *           "centerName": "NCEP",
      *           "refTime": "2013-11-30T18:00:00.000Z",
-     *           "parameterCategory": 2,
-     *           "parameterNumber": 2,
-     *           "surface1Type": 100,
-     *           "surface1Value": 100000.0,
      *           "forecastTime": 6,
-     *           "scanMode": 0,
      *           "nx": 360,
      *           "ny": 181,
      *           "lo1": 0,
@@ -807,12 +798,9 @@ var products = function() {
         var Δλ = header.dx, Δφ = header.dy;    // distance between grid points (e.g., 2.5 deg lon, 2.5 deg lat)
         var ni = header.nx, nj = header.ny;    // number of grid points W-E and N-S (e.g., 144 x 73)
 
-       /*
-        var date = new Date(header.refTime);
-        date.setHours(date.getHours() + header.forecastTime);
-        */
 
         var refTime = new Date(header.refTime);
+        var data_source = header.centerName;
         var forecastTime = +(header.forecastTime || 0);
         var date = new Date(refTime.getTime());
         date.setHours(date.getHours() + forecastTime);
@@ -868,7 +856,7 @@ var products = function() {
         }
 
         return {
-            source: dataSource(header),
+            source: data_source,
             refTime: refTime,
             forecastTime: forecastTime,
             date: date,
