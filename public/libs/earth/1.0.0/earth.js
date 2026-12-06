@@ -1436,7 +1436,7 @@
             var value = "None";
             if (overlayType === "default") {
                 value = "WindSpeed";
-            } else if (overlayType === "temperature") {
+            } else if (overlayType === "air_temperature") {
                 value = "Temperature";
             } else if (overlayType === "relative_humidity") {
                 value = "RelativeHumidity";
@@ -1464,10 +1464,10 @@
                     configuration.save({param: "prog",overlayType: "default"});
                     break;
                 case "SeaSurfaceTemperature":
-                    configuration.save({overlayType: "prog_temperature"});
+                    configuration.save({overlayType: "prog_sea_surface_temperature"});
                     break;
                 case "SeaSurfaceSalinity":
-                    configuration.save({overlayType: "prog_salinity"});
+                    configuration.save({overlayType: "prog_sea_surface_salinity"});
                     break;
             }
         });
@@ -1480,9 +1480,9 @@
                 value = "None";
             } else if (overlayType === "default") {
                 value = "Currents";
-            } else if (overlayType === "prog_temperature") {
+            } else if (overlayType === "prog_sea_surface_temperature") {
                 value = "SeaSurfaceTemperature";
-            } else if (overlayType === "prog_salinity") {
+            } else if (overlayType === "prog_sea_surface_salinity") {
                 value = "SeaSurfaceSalinity";
             } else {
                 value = overlayType;
@@ -1506,13 +1506,13 @@
                     configuration.save({param: "diag", overlayType: "default"});
                     break;
                 case "SeaSurfaceHeight":
-                    configuration.save({overlayType: "diag_ssh"});
+                    configuration.save({overlayType: "diag_sea_surface_elevation"});
                     break;
                 case "BoundaryLayerThickness":
                     configuration.save({overlayType: "diag_surface_boundary_layer_thickness"});
                     break;
                 case "MixedLayerThickness":
-                    configuration.save({overlayType: "diag_mixed_layer_thickness"});
+                    configuration.save({overlayType: "diag_ocean_mixed_layer_thickness"});
                     break;
             }
         });
@@ -1525,11 +1525,11 @@
                 value = "None";
             } else if (overlayType === "default") {
                 value = "BarotropicCurrents";
-            } else if (overlayType === "diag_ssh") {
+            } else if (overlayType === "diag_sea_surface_elevation") {
                 value = "SeaSurfaceHeight";
             } else if (overlayType === "diag_surface_boundary_layer_thickness") {
                 value = "BoundaryLayerThickness";
-            } else if (overlayType === "diag_mixed_layer_thickness") {
+            } else if (overlayType === "diag_ocean_mixed_layer_thickness") {
                 value = "MixedLayerThickness";
             } else {
                 value = overlayType;

@@ -17,11 +17,10 @@ import json
 import gc
 from shapely.geometry import Point, Polygon, MultiPolygon, box
 
-
-# 가중치 파일 기본 경로 (.nc 형식)
-DEFAULT_WEIGHTS_PATH = "/Library/WebServer/Documents/data/rtofs/rtofs_to_1deg_weights.nc"
-DEFAULT_MASK_PATH = "/Library/WebServer/Documents/data/rtofs/target_ocean_mask.npy"
 MODE = "prog"
+# 가중치 파일 기본 경로 (.nc 형식)
+DEFAULT_WEIGHTS_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_weights.nc"
+DEFAULT_MASK_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_ocean_mask.npy"
 DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
 DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
@@ -34,7 +33,6 @@ TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG * 0.5, -GRID_STEP_DEG)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
 NY, NX = GRID_LON.shape
 
-
 VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("서울 (내륙)", Point( 126.9780, 37.5665), True),
     ("안양 (내륙)", Point( 126.9568, 37.3943) , True),
@@ -43,9 +41,8 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("고위도2 (대륙 내륙)", Point( 96.26, 67.89), True),
     ("고위도3 (븍극 해양)", Point( 6.54, 68.72) , False),
     ("고위도4 (븍극 해양)", Point( 6.25, 73.87) , False),
-    # --- 아래 4개 좌표 수정 (경도, 위도 순서 및 남반구 '-' 부호 적용) ---
     ("남반구 (남아프리카 내륙)", Point(24.00, -30.00), True),
-    ("남반구 (남미 브라질 내륙)", Point(305.00, -10.00), True),  # 서경 55° -> 305°
+    ("남반구 (남미 브라질 내륙)", Point(305.00, -10.00), True),
     ("남반구 (호주 내륙)", Point(118.93, -26.36), True),
     ("적도/남반구 (인도네시아 내륙)", Point(97.52, 4.37), True),
     ("남반구 (남극 내륙)", Point(90.00, -87.00), True),
@@ -55,68 +52,8 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("남반구 (남극 해빙)", Point( 174.85, -81.00), False),
 ]
 
-#(Prognostic, 예후·상태 변수):
-# 지배방정식(운동량·열·염분 보존 등)을 시간 적분하여 직접 예측·갱신하는 핵심 모델 상태 변수입니다.
-# (예: 수온, 염분, 해류 속도 성분 등)
-PROG_VARIABLE_SPECS: List[Dict] = [
-    {
-        "name": "sst",
-        "output_type": "prog_temperature",
-        "parameterCategory": 2,
-        "parameterCategoryName": "Temperature",
-        "parameterNumber": 0,
-        "parameterNumberName": "Sea_surface_temperature",
-        "parameterUnit": "degC",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-        "has_layer": True,
-    },
-    {
-        "name": "sss",
-        "output_type": "prog_salinity",
-        "parameterCategory": 3,
-        "parameterCategoryName": "Mass",
-        "parameterNumber": 1,
-        "parameterNumberName": "Sea_surface_salinity",
-        "parameterUnit": "psu",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-        "has_layer": True,
-    },
-    {
-        "name": "u_velocity",
-        "output_type": "prog_currents",
-        "parameterCategory": 1,
-        "parameterCategoryName": "Currents",
-        "parameterNumber": 2,
-        "parameterNumberName": "U_component_of_current",
-        "parameterUnit": "m.s-1",
-        "surface1Type": 160,
-        "surface1TypeName": "Depth below sea level",
-        "surface1Value": 0,
-        "has_layer": True,
-    },
-    {
-        "name": "v_velocity",
-        "output_type": "prog_currents",
-        "parameterCategory": 1,
-        "parameterCategoryName": "Currents",
-        "parameterNumber": 3,
-        "parameterNumberName": "V_component_of_current",
-        "parameterUnit": "m.s-1",
-        "surface1Type": 160,
-        "surface1TypeName": "Depth below sea level",
-        "surface1Value": 0,
-        "has_layer": True,
-    },
-]
-
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
-
-
 
 def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYER, fill_antarctica: bool = True):
     gdf = gpd.read_file(topojson_path, layer=layer)
@@ -194,16 +131,13 @@ def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYE
     return land_360
 
 
-
 def extract_forecast_hour(file_path: Path) -> Optional[int]:
     match = re.search(r"_f(\d{3})_", file_path.name)
     if not match:
         return None
     return int(match.group(1))
 
-
-
-def build_target_ocean_mask(land_360) -> np.ndarray:
+def build_ocean_mask(land_360) -> np.ndarray:
     print("[타겟 1°x1° 격자(181x360)에 대한 2D 해양 마스크(True=바다, False=육지) 생성]")
     shapely.prepare(land_360)
     target_pts = shapely.points(GRID_LON, GRID_LAT)
@@ -211,7 +145,7 @@ def build_target_ocean_mask(land_360) -> np.ndarray:
     return ~shapely.covers(land_360, target_pts)
 
 
-def save_weights(regridder:xe.Regridder, target_ocean_mask:np.ndarray, weights_file_path: str, mask_file_path: str):
+def save_weights(regridder:xe.Regridder, ocean_mask:np.ndarray, weights_file_path: str, mask_file_path: str):
     print("[가중치, 마스크 데이터 저장 시작]")
 
     weights_file = Path(weights_file_path)
@@ -221,7 +155,7 @@ def save_weights(regridder:xe.Regridder, target_ocean_mask:np.ndarray, weights_f
     mask_file.parent.mkdir(parents=True, exist_ok=True)
 
     regridder.to_netcdf(str(weights_file))  # 가중치 저장
-    np.save(mask_file, target_ocean_mask)   # 타겟 육지/해양 마스크도 함께 저장
+    np.save(mask_file, ocean_mask)   # 타겟 육지/해양 마스크도 함께 저장
     print("[가중치, 마스크 데이터 저장 완료]")
 
 """
@@ -244,7 +178,7 @@ def get_or_create_xesmf_regridder(
         first_nc_file: Path,
         weights_file_path: str = DEFAULT_WEIGHTS_PATH,
         mask_file_path: str = DEFAULT_MASK_PATH,
-        rebuild: bool = False
+        rebuild: str = "Y"
 )  -> Tuple[xe.Regridder, np.ndarray]:
     print("[xESMF 구면 Regridder와 타겟 1°x1° 해양 마스크를 생성/로드합니다.]")
 
@@ -253,12 +187,17 @@ def get_or_create_xesmf_regridder(
     weights_file = Path(weights_file_path)
     mask_file = Path(mask_file_path)
     weights_file.parent.mkdir(parents=True, exist_ok=True)
-    reuse = weights_file.exists()  and mask_file.exists() and not rebuild
+
+    if rebuild == "Y":
+        reuse = False
+    else:
+        reuse = weights_file.exists()  and mask_file.exists()
+
 
     if reuse:
-        target_ocean_mask = np.load(mask_file)
+        ocean_mask = np.load(mask_file)
     else:
-        target_ocean_mask = build_target_ocean_mask(land_360)
+        ocean_mask = build_ocean_mask(land_360)
 
 
     with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
@@ -290,7 +229,7 @@ def get_or_create_xesmf_regridder(
             "lon": (["lon"], np.asarray(TARGET_LONS, dtype=np.float64)),
         },
         data_vars={
-            "mask": (["lat", "lon"], target_ocean_mask.astype(np.int8)),
+            "mask": (["lat", "lon"], ocean_mask.astype(np.int8)),
         },
     )
     print("[ds_out_grid  생성]")
@@ -305,7 +244,7 @@ def get_or_create_xesmf_regridder(
             periodic=True,
             weights= weights_file_path,  # 저장된 가중치 파일 재사용
         )
-        return regridder, target_ocean_mask
+        return regridder, ocean_mask
 
     else:
 
@@ -319,14 +258,14 @@ def get_or_create_xesmf_regridder(
             reuse_weights=reuse,
         )
         print("[regridder  생성 완료]")
-        save_weights(regridder, target_ocean_mask, weights_file_path, mask_file_path)
+        save_weights(regridder, ocean_mask, weights_file_path, mask_file_path)
 
         print(
             f"[xESMF Regridder 준비 완료] reuse={reuse}, "
             f"파일={weights_file.name}, 소요={time.time() - t0:.2f}초"
         )
 
-        return regridder, target_ocean_mask
+        return regridder, ocean_mask
 
 
 def interpolate_variable_xesmf(
@@ -334,7 +273,7 @@ def interpolate_variable_xesmf(
         spec: Dict,
         mt_idx: int,
         regridder: xe.Regridder,
-        target_ocean_mask: np.ndarray,
+        ocean_mask: np.ndarray,
 ) -> List[Optional[float]]:
 
     var_name = spec["name"]
@@ -359,7 +298,7 @@ def interpolate_variable_xesmf(
     grid = regridded_da.values.copy()
 
     # 최종 육지 영역은 엄격하게 NaN 처리하여 육지 침범 방지
-    grid[~target_ocean_mask] = np.nan
+    grid[~ocean_mask] = np.nan
 
     return to_json_data(grid)
 
@@ -367,9 +306,8 @@ def interpolate_variable_xesmf(
 
 def process_rtofs_file(
         file_info: Tuple[Path, str, int],
-        variable_specs: List[Dict],
         regridder: xe.Regridder,
-        target_ocean_mask:np.ndarray,
+        ocean_mask:np.ndarray,
         output_dir: str,
         conn: Optional[sqlite3.Connection] = None,
 ) -> List[str]:
@@ -379,6 +317,17 @@ def process_rtofs_file(
     print(f"[{MODE} 파일 처리 시작] file={file_path.name}, ref_time={ref_time}, forecast_hour={forecast_hour}")
 
     with xr.open_dataset(file_path, chunks={"MT": 1}) as ds:
+
+        PROG_VARIABLE_SPECS = [
+            {
+                "name": var,
+                "output_type": f"{MODE}_currents" if var in ["u_velocity", "v_velocity"] else f"{MODE}_{ds.data_vars[var].attrs.get("standard_name", var)}",
+                "parameterName":ds.data_vars[var].attrs.get("standard_name", var)  ,
+                "parameterUnit": ds.data_vars[var].attrs.get("units", "unknown"),
+                "surfaceName": "See Surface"
+            }
+            for var in ds.data_vars
+        ]
 
 
         mt_raw = ds["MT"].compute().values
@@ -402,7 +351,8 @@ def process_rtofs_file(
             return generated_files
 
         grouped_specs: Dict[str, List[Dict]] = {}
-        for spec in variable_specs:
+
+        for spec in PROG_VARIABLE_SPECS:
             if spec["name"] not in ds:
                 print(f"[변수 없음] {file_path.name}: {spec['name']} 스킵")
                 continue
@@ -429,21 +379,19 @@ def process_rtofs_file(
                             spec=spec,
                             mt_idx=mt_idx,
                             regridder=regridder,
-                            target_ocean_mask=target_ocean_mask,
+                            ocean_mask= ocean_mask,
                         )
 
-                        payload.append(
-                            {
-                                "header": build_header(
-                                    spec=spec,
-                                    ref_time=ref_time,
-                                    forecast_time=forecast_hour,
-                                    data_length=len(data),
-                                    center_name=center_name,
-                                ),
-                                "data": data,
-                            }
+                        header = build_header(
+                            spec=spec,
+                            ref_time=ref_time,
+                            forecast_time=forecast_hour,
+                            data_length=len(data),
+                            center_name=center_name,
                         )
+
+                        payload.append({"header": header, "data": data})
+
                     except Exception as error:
                         print(f"[변수 처리 오류] {file_path.name} / {spec['name']}: {error}")
                     finally:
@@ -495,39 +443,6 @@ def save_payload(
 
 
 
-"""
-def build_header(
-        spec: Dict,
-        ref_time: str,
-        forecast_time: int,
-        data_length: int,
-) -> Dict:
-    return {
-        "discipline": 10,
-        "disciplineName": "Oceanographic products",
-        "center": -3,
-        "centerName": "National Centers for Environmental Prediction",
-        "refTime": ref_time,
-        "forecastTime": forecast_time,
-        "parameterCategory": spec["parameterCategory"],
-        "parameterCategoryName": spec["parameterCategoryName"],
-        "parameterNumber": spec["parameterNumber"],
-        "parameterNumberName": spec["parameterNumberName"],
-        "parameterUnit": spec["parameterUnit"],
-        "surface1Type": spec["surface1Type"],
-        "surface1TypeName": spec["surface1TypeName"],
-        "surface1Value": spec["surface1Value"],
-        "numberPoints": data_length,
-        "nx": NX,
-        "ny": NY,
-        "lo1": float(TARGET_LONS[0]),
-        "la1": float(TARGET_LATS[0]),
-        "lo2": float(TARGET_LONS[-1]),
-        "la2": float(TARGET_LATS[-1]),
-        "dx": 1.0,
-        "dy": 1.0,
-    }
-"""
 
 def build_header(
         spec: Dict,
@@ -537,19 +452,12 @@ def build_header(
         center_name: str,
 ) -> Dict:
     return {
-        "discipline": 10,
-        "disciplineName": "Oceanographic products",
-        "centerName": center_name,
+        "parameterName": spec["parameterName"],
+        "parameterUnit": spec["parameterUnit"],
         "refTime": ref_time,
         "forecastTime": forecast_time,
-        "parameterCategory": spec["parameterCategory"],
-        "parameterCategoryName": spec["parameterCategoryName"],
-        "parameterNumber": spec["parameterNumber"],
-        "parameterNumberName": spec["parameterNumberName"],
-        "parameterUnit": spec["parameterUnit"],
-        "surface1Type": spec["surface1Type"],
-        "surface1TypeName": spec["surface1TypeName"],
-        "surface1Value": spec["surface1Value"],
+        "surfaceName": spec["surfaceName"],
+        "centerName": center_name,
         "numberPoints": data_length,
         "nx": NX,
         "ny": NY,
@@ -560,7 +468,6 @@ def build_header(
         "dx": float(GRID_STEP_DEG),
         "dy": float(GRID_STEP_DEG),
     }
-
 
 
 
@@ -694,7 +601,9 @@ def creat_argparse() -> argparse.ArgumentParser:
     )
     parser.add_argument(
         "--rebuild",
-        action="store_true",
+        type=str,
+        default="Y",
+        choices=["Y", "N"],
         help="Force rebuild and overwrite weights.nc file even if it already exists",
     )
 
@@ -753,7 +662,7 @@ def main() -> None:
 
     ref_time = get_prog_ref_time(first_nc_file, first_hour)
 
-    regridder, target_ocean_mask = get_or_create_xesmf_regridder(
+    regridder, ocean_mask = get_or_create_xesmf_regridder(
             land_360,
             first_nc_file,
             weights_file_path = args.weights_path,
@@ -761,14 +670,14 @@ def main() -> None:
             rebuild = args.rebuild
         )
 
+
     for forecast_hour, nc_file in files_by_hour.items():
         print(f"\n========== f{forecast_hour:03d} ({MODE}) 처리 시작 ==========")
         try:
             process_rtofs_file(
                 file_info=(nc_file, ref_time, forecast_hour),
-                variable_specs=PROG_VARIABLE_SPECS,
                 regridder= regridder,
-                target_ocean_mask = target_ocean_mask,
+                ocean_mask = ocean_mask,
                 output_dir=args.output_dir,
                 conn=conn,
             )

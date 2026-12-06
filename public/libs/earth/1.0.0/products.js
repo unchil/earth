@@ -302,12 +302,12 @@ var products = function() {
                     });
             }
         },
-        "prog_temperature": {
-            matches: _.matches({param: "prog", overlayType: "prog_temperature"}),
+        "prog_sea_surface_temperature": {
+            matches: _.matches({param: "prog", overlayType: "prog_sea_surface_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "prog_temperature",
+                    type: "prog_sea_surface_temperature",
                     description: localize({
                         name: {en: "Temperature"},
                         qualifier: {en: " @ " + describeSurface(attr)}
@@ -345,12 +345,12 @@ var products = function() {
                 });
             }
         },
-        "prog_salinity": {
-            matches: _.matches({param: "prog", overlayType: "prog_salinity"}),
+        "prog_sea_surface_salinity": {
+            matches: _.matches({param: "prog", overlayType: "prog_sea_surface_salinity"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "prog_salinity",
+                    type: "prog_sea_surface_salinity",
                     description: localize({
                         name: {en: "Salinity"},
                         qualifier: {en: " @ " + describeSurface(attr)}
@@ -438,12 +438,12 @@ var products = function() {
             }
         },
         //ssh (해수면 고도 / Sea Surface Height, 단위: m)
-        "diag_ssh": {
-            matches: _.matches({param: "diag", overlayType: "diag_ssh"}),
+        "diag_sea_surface_elevation": {
+            matches: _.matches({param: "diag", overlayType: "diag_sea_surface_elevation"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "diag_ssh",
+                    type: "diag_sea_surface_elevation",
                     description: localize({
                         name: {en: "Height"},
                         qualifier: {en: " @ " + describeSurface(attr)}
@@ -521,12 +521,12 @@ var products = function() {
             }
         },
         //mixed_layer_thickness (혼합층 두께 / MLD, 단위: m)
-        "diag_mixed_layer_thickness": {
-            matches: _.matches({param: "diag", overlayType: "diag_mixed_layer_thickness"}),
+        "diag_ocean_mixed_layer_thickness": {
+            matches: _.matches({param: "diag", overlayType: "diag_ocean_mixed_layer_thickness"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "diag_mixed_layer_thickness",
+                    type: "diag_ocean_mixed_layer_thickness",
                     description: localize({
                         name: {en: "MixedLayerThickness"},
                         qualifier: {en: " @ " + describeSurface(attr)}
