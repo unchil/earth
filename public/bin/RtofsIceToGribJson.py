@@ -14,12 +14,14 @@ import pandas as pd
 from scipy.spatial import cKDTree
 import xarray as xr
 
+
+MODE = "ice"
 DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
-DEFAULT_SHARED_GRID_PATH = "/Library/WebServer/Documents/data/rtofs/shared_grid_ice.pkl"
+DEFAULT_SHARED_GRID_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_shared_grid.pkl"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 DEFAULT_MAX_DIST_DEG = 2.0
-MODE = "ice"
+
 
 GRID_STEP_DEG = 0.5
 TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
@@ -33,77 +35,6 @@ NY, NX = GRID_LON.shape
 
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
-
-#(Sea Ice, 해빙 변수):
-# 결합 해빙 모델(CICE 계열)에서 산출하는 해빙(바다얼음) 관련 2차원 필드입니다.
-# (예: 해빙 농도/면적 비율, 해빙 두께, 해빙 이동 속도 등)
-ICE_VARIABLE_SPECS: List[Dict] = [
-    {
-        "name": "ice_coverage",
-        "output_type": f"{MODE}_coverage",
-        "has_layer": False,
-        "parameterCategory": 2,
-        "parameterCategoryName": "Ice",
-        "parameterNumber": 0,
-        "parameterNumberName": "Ice_cover",
-        "parameterUnit": "1",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-    },
-    {
-        "name": "ice_temperature",
-        "output_type": f"{MODE}_temperature",
-        "has_layer": False,
-        "parameterCategory": 2,
-        "parameterCategoryName": "Ice",
-        "parameterNumber": 2,
-        "parameterNumberName": "Ice_surface_temperature",
-        "parameterUnit": "K",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-    },
-    {
-        "name": "ice_thickness",
-        "output_type": f"{MODE}_thickness",
-        "has_layer": False,
-        "parameterCategory": 2,
-        "parameterCategoryName": "Ice",
-        "parameterNumber": 1,
-        "parameterNumberName": "Ice_thickness",
-        "parameterUnit": "m",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-    },
-    {
-        "name": "ice_uvelocity",
-        "output_type": f"{MODE}_currents",
-        "has_layer": False,
-        "parameterCategory": 2,
-        "parameterCategoryName": "Ice",
-        "parameterNumber": 3,
-        "parameterNumberName": "Ice_drift_u_velocity",
-        "parameterUnit": "m.s-1",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-    },
-    {
-        "name": "ice_vvelocity",
-        "output_type": f"{MODE}_currents",
-        "has_layer": False,
-        "parameterCategory": 2,
-        "parameterCategoryName": "Ice",
-        "parameterNumber": 4,
-        "parameterNumberName": "Ice_drift_v_velocity",
-        "parameterUnit": "m.s-1",
-        "surface1Type": 1,
-        "surface1TypeName": "Ground or water surface",
-        "surface1Value": 0,
-    },
-]
 
 
 def extract_forecast_hour(file_path: Path) -> Optional[int]:
@@ -135,22 +66,13 @@ def get_first_ice_file(ice_by_hour: Dict[int, Path]) -> Tuple[int, Path]:
     raise FileNotFoundError("fxxx 순서의 첫 번째 ice.nc 파일을 찾을 수 없습니다.")
 
 
-def normalize_longitude(ds: xr.Dataset) -> np.ndarray:
-    lon = ds["Longitude"].compute()
-    lon_360 = np.mod(lon.values.flatten(), 360.0)
-    return lon_360
-
 
 def get_variable_2d(
-        ds: xr.Dataset,
-        variable_name: str,
+        da: xr.Dataset,
         mt_idx: int,
         has_layer: bool,
 ) -> np.ndarray:
-    if variable_name not in ds:
-        raise KeyError(f"{variable_name} 변수가 파일에 없습니다.")
 
-    da = ds[variable_name]
     if "MT" in da.dims:
         da = da.isel(MT=mt_idx)
     if has_layer and "Layer" in da.dims:
@@ -165,13 +87,28 @@ def build_shared_grid(first_ice_file: Path) -> Dict:
     t0 = time.time()
 
     with xr.open_dataset(first_ice_file, chunks={"MT": 1}) as ds:
+
+        ICE_VARIABLE_SPECS = [
+            {
+                "name": var,
+                "output_type": f"{MODE}_currents" if var in ["ice_uvelocity", "ice_vvelocity"] else var,
+                "parameterName":ds.data_vars[var].attrs.get("standard_name", var)  ,
+                "parameterUnit": ds.data_vars[var].attrs.get("units", "unknown"),
+                "surfaceName": "See Surface"
+            }
+            for var in ds.data_vars
+        ]
+
+
         lat_1d = ds["Latitude"].compute().values.flatten()
-        lon_1d = normalize_longitude(ds)
+        lon_1d = np.mod(ds["Longitude"].compute().values.flatten(), 360.0)
+
+
         n_cells = lat_1d.size
 
         combined_valid = np.zeros(n_cells, dtype=bool)
         if "ice_coverage" in ds:
-            cov_1d = get_variable_2d(ds, "ice_coverage", mt_idx=0, has_layer=False)
+            cov_1d = get_variable_2d(ds["ice_coverage"], mt_idx=0, has_layer=False)
             if cov_1d.size == n_cells:
                 combined_valid |= np.isfinite(cov_1d) & (cov_1d > 0)
 
@@ -179,7 +116,7 @@ def build_shared_grid(first_ice_file: Path) -> Dict:
             var_name = spec["name"]
             if var_name not in ds:
                 continue
-            val_1d = get_variable_2d(ds, var_name, mt_idx=0, has_layer=bool(spec.get("has_layer", False)))
+            val_1d = get_variable_2d(ds[var_name], mt_idx=0, has_layer=bool(spec.get("has_layer", False)))
             if val_1d.size == n_cells:
                 combined_valid |= np.isfinite(val_1d)
 
@@ -198,9 +135,7 @@ def build_shared_grid(first_ice_file: Path) -> Dict:
     return {
         "tree": tree,
         "valid_mask": valid_mask,
-        "points": points,
-        "total_cells": int(valid_mask.size),
-        "source_file": str(first_ice_file),
+        "points": points
     }
 
 
@@ -254,10 +189,11 @@ def load_shared_grid(shared_grid_path: str) -> Dict:
 def get_or_create_shared_grid(
         shared_grid_path: str,
         first_ice_file: Path,
-        rebuild: bool = False,
+        rebuild: bool = "Y",
 ) -> Dict:
     grid_file = Path(shared_grid_path)
-    if grid_file.exists() and not rebuild:
+
+    if grid_file.exists() and ( rebuild == "N" ):
         return load_shared_grid(shared_grid_path)
 
     shared_grid = build_shared_grid(first_ice_file)
@@ -268,7 +204,6 @@ def get_or_create_shared_grid(
 def validate_dataset_grid_compatibility(
         ds: xr.Dataset,
         shared_grid: Dict,
-        file_path: Path,
         check_coords: bool = False,
         coord_atol: float = 1e-4,
 ) -> None:
@@ -276,27 +211,27 @@ def validate_dataset_grid_compatibility(
     points: np.ndarray = shared_grid["points"]
 
     if "Latitude" not in ds or "Longitude" not in ds:
-        raise KeyError(f"좌표 변수(Latitude/Longitude)가 없습니다: {file_path.name}")
+        raise KeyError(f"좌표 변수(Latitude/Longitude)가 없습니다")
 
     lat_flat = ds["Latitude"].compute().values.flatten()
-    lon_flat = normalize_longitude(ds)
+    lon_flat = np.mod( ds["Longitude"].compute().values.flatten(), 360)
 
     if lat_flat.size != valid_mask.size or lon_flat.size != valid_mask.size:
         raise ValueError(
-            f"좌표 격자 크기 불일치 ({file_path.name}): "
+            f"좌표 격자 크기 불일치  "
             f"lat={lat_flat.size}, lon={lon_flat.size}, valid_mask={valid_mask.size}"
         )
 
     masked_points = np.column_stack((lon_flat[valid_mask], lat_flat[valid_mask]))
     if masked_points.shape != points.shape:
         raise ValueError(
-            f"유효 포인트 배열 형태 불일치 ({file_path.name}): "
+            f"유효 포인트 배열 형태 불일치 "
             f"current={masked_points.shape}, shared={points.shape}"
         )
 
     if check_coords and not np.allclose(masked_points, points, atol=coord_atol, equal_nan=True):
         raise ValueError(
-            f"유효 좌표(lon, lat) 값 불일치 ({file_path.name}, atol={coord_atol}). "
+            f"유효 좌표(lon, lat) 값 불일치 atol={coord_atol}). "
             f"--rebuild_shared_grid 옵션으로 재생성 여부를 확인하세요."
         )
 
@@ -304,8 +239,6 @@ def validate_dataset_grid_compatibility(
 def validate_variable_compatibility(
         raw_1d: np.ndarray,
         shared_grid: Dict,
-        file_path: Path,
-        variable_name: str,
 ) -> np.ndarray:
     valid_mask: np.ndarray = shared_grid["valid_mask"]
     points: np.ndarray = shared_grid["points"]
@@ -315,14 +248,14 @@ def validate_variable_compatibility(
 
     if raw_1d.size != valid_mask.size:
         raise ValueError(
-            f"변수 격자 셀 수 불일치 ({file_path.name} / {variable_name}): "
+            f"변수 격자 셀 수 불일치 : "
             f"raw={raw_1d.size}, valid_mask={valid_mask.size}"
         )
 
     values = raw_1d[valid_mask].astype(np.float64)
     if values.size != len(points):
         raise ValueError(
-            f"마스킹 후 유효 값 수 불일치 ({file_path.name} / {variable_name}): "
+            f"마스킹 후 유효 값 수 불일치 : "
             f"values={values.size}, points={len(points)}"
         )
 
@@ -343,19 +276,12 @@ def build_header(
         center_name: str,
 ) -> Dict:
     return {
-        "discipline": 10,
-        "disciplineName": "Oceanographic products",
-        "centerName": center_name,
+        "parameterName": spec["parameterName"],
+        "parameterUnit": spec["parameterUnit"],
         "refTime": ref_time,
         "forecastTime": forecast_time,
-        "parameterCategory": spec["parameterCategory"],
-        "parameterCategoryName": spec["parameterCategoryName"],
-        "parameterNumber": spec["parameterNumber"],
-        "parameterNumberName": spec["parameterNumberName"],
-        "parameterUnit": spec["parameterUnit"],
-        "surface1Type": spec["surface1Type"],
-        "surface1TypeName": spec["surface1TypeName"],
-        "surface1Value": spec["surface1Value"],
+        "surfaceName": spec["surfaceName"],
+        "centerName": center_name,
         "numberPoints": data_length,
         "nx": NX,
         "ny": NY,
@@ -369,11 +295,10 @@ def build_header(
 
 
 def interpolate_ice_variable(
-        ds: xr.Dataset,
+        da: xr.Dataset,
         spec: Dict,
         mt_idx: int,
         shared_grid: Dict,
-        file_path: Path,
         max_dist_deg: float = DEFAULT_MAX_DIST_DEG,
         no_ice_grid_mask: Optional[np.ndarray] = None,
 ) -> List[Optional[float]]:
@@ -381,8 +306,7 @@ def interpolate_ice_variable(
     해빙 유효 관측치 기반 최근접 보간을 수행하고, 해빙이 없거나 거리 임계값을 초과하는 격자는 NaN(None)으로 반환합니다.
     """
     raw = get_variable_2d(
-        ds=ds,
-        variable_name=spec["name"],
+        da=da,
         mt_idx=mt_idx,
         has_layer=bool(spec.get("has_layer", False)),
     )
@@ -390,8 +314,6 @@ def interpolate_ice_variable(
     values = validate_variable_compatibility(
         raw_1d=raw,
         shared_grid=shared_grid,
-        file_path=file_path,
-        variable_name=spec["name"],
     )
 
     valid_obs_mask = np.isfinite(values)
@@ -421,7 +343,7 @@ def interpolate_ice_variable(
 
 
 def build_no_ice_grid_mask(
-        ds: xr.Dataset,
+        da: xr.Dataset,
         shared_grid: Dict,
         mt_idx: int,
         max_dist_deg: float = DEFAULT_MAX_DIST_DEG,
@@ -429,15 +351,11 @@ def build_no_ice_grid_mask(
     """
     현재 시점(mt_idx)의 ice_coverage를 기준으로 해빙이 없는 목표 격자(True = 해빙 없음 -> None) 마스크를 생성합니다.
     """
-    if "ice_coverage" not in ds:
-        return None
 
-    cov_raw = get_variable_2d(ds, "ice_coverage", mt_idx=mt_idx, has_layer=False)
+    cov_raw = get_variable_2d(da, mt_idx=mt_idx, has_layer=False)
     cov_values = validate_variable_compatibility(
         raw_1d=cov_raw,
         shared_grid=shared_grid,
-        file_path=Path(str(shared_grid.get("source_file", "ice.nc"))),
-        variable_name="ice_coverage",
     )
 
     has_ice_obs = np.isfinite(cov_values) & (cov_values > 0.0)
@@ -537,9 +455,19 @@ def process_ice_file(
         validate_dataset_grid_compatibility(
             ds=ds,
             shared_grid=shared_grid,
-            file_path=file_path,
             check_coords=check_coords,
         )
+
+        ICE_VARIABLE_SPECS = [
+            {
+                "name": var,
+                "output_type": f"{MODE}_currents" if var in ["ice_uvelocity", "ice_vvelocity"] else var,
+                "parameterName":ds.data_vars[var].attrs.get("standard_name", var)  ,
+                "parameterUnit": ds.data_vars[var].attrs.get("units", "unknown"),
+                "surfaceName": "See Surface"
+            }
+            for var in ds.data_vars
+        ]
 
         mt_array = pd.to_datetime(ds["MT"].compute().values)
         if mt_array.size == 0:
@@ -565,12 +493,12 @@ def process_ice_file(
             grouped_specs.setdefault(spec["output_type"], []).append(spec)
 
 
-        center_name =  ds.attrs.get('institution')
+        center_name = ds.attrs.get('institution')
 
         for mt_idx in range(start_idx, end_idx + 1):
             t0 = time.time()
             no_ice_grid_mask = build_no_ice_grid_mask(
-                ds=ds,
+                da=ds["ice_coverage"],
                 shared_grid=shared_grid,
                 mt_idx=mt_idx,
                 max_dist_deg=max_dist_deg,
@@ -582,26 +510,23 @@ def process_ice_file(
                 for spec in output_specs:
                     try:
                         data = interpolate_ice_variable(
-                            ds=ds,
+                            da=ds[spec["name"]],
                             spec=spec,
                             mt_idx=mt_idx,
                             shared_grid=shared_grid,
-                            file_path=file_path,
                             max_dist_deg=max_dist_deg,
                             no_ice_grid_mask=no_ice_grid_mask,
                         )
-                        payload.append(
-                            {
-                                "header": build_header(
-                                    spec=spec,
-                                    ref_time=ref_time,
-                                    forecast_time=forecast_hour,
-                                    data_length=len(data),
-                                    center_name=center_name,
-                                ),
-                                "data": data,
-                            }
+                        header = build_header(
+                            spec=spec,
+                            ref_time=ref_time,
+                            forecast_time=forecast_hour,
+                            data_length=len(data),
+                            center_name=center_name,
                         )
+
+                        payload.append({ "header": header, "data": data})
+
                     except Exception as error:
                         print(f"[변수 처리 오류] {file_path.name} / {spec['name']}: {error}")
                     finally:
@@ -632,33 +557,6 @@ def process_ice_file(
 def merge_and_overwrite(target_list: List[str], new_list: List[str]) -> List[str]:
     filtered_target = [item for item in target_list if item not in new_list]
     return filtered_target + new_list
-
-
-def update_catalog(output_dir: str, generated_files: List[str]) -> None:
-    if not generated_files:
-        print("[catalog] 생성된 파일이 없어 catalog.json을 갱신하지 않습니다.")
-        return
-
-    catalog_path = Path(output_dir) / "catalog.json"
-
-    if catalog_path.exists():
-        with open(catalog_path, "r", encoding="utf-8") as file:
-            catalog = json.load(file)
-    else:
-        catalog = {"files": [], "total_count": 0}
-
-    generated_files = sorted(list(set(generated_files)))
-    merged_files = merge_and_overwrite(catalog.get("files", []), generated_files)
-
-    catalog_data = {
-        "files": merged_files,
-        "total_count": len(merged_files),
-    }
-
-    with open(catalog_path, "w", encoding="utf-8") as file:
-        json.dump(catalog_data, file, ensure_ascii=False, indent=4)
-
-    print(f"[catalog 저장 완료] {catalog_path} / total_count={len(merged_files)}")
 
 
 def get_ref_time() -> str:
@@ -699,8 +597,10 @@ def main() -> None:
         help="Path to save/load reusable shared_grid pickle file",
     )
     parser.add_argument(
-        "--rebuild_shared_grid",
-        action="store_true",
+        "--rebuild",
+        type=str,
+        default="Y",
+        choices=["Y", "N"],
         help="Force rebuild and overwrite shared_grid file even if it already exists",
     )
     parser.add_argument(
@@ -754,7 +654,7 @@ def main() -> None:
     shared_grid = get_or_create_shared_grid(
         shared_grid_path=args.shared_grid_path,
         first_ice_file=first_ice_file,
-        rebuild=args.rebuild_shared_grid,
+        rebuild=args.rebuild,
     )
 
     for forecast_hour, ice_file in ice_by_hour.items():
