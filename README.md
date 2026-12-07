@@ -107,7 +107,7 @@ The `public/bin/` directory contains scripts that fetch and transform atmospheri
 
 ## Data Processing & Analysis Notebooks (`public/notebook/`)
 
-**Jupyter Notebooks for topology validation and GRIB2 conversion analysis are located in [`public/notebook/`](https://github.com/unchil/earth/tree/333d16be95ac2a3ed85688c0fab3f1b797ad955f/public/notebook).**
+**Jupyter Notebooks for topology validation and GRIB2 conversion analysis are located in [`public/notebook/`](https://github.com/unchil/earth/tree/c8d366d470f72a7086092424fd8d4e5bf9028bfd/public/notebook).**
 
 ### Notebook Overview
 
