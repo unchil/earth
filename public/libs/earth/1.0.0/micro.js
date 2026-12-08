@@ -312,19 +312,60 @@ var µ = function() {
         return wd.toFixed(0) + "° @ " + formatScalar(wind[2], units);
     }
 
+    // 1. 캐시를 저장할 객체 선언 (µ 스코프 내 상단에 위치)
+    // 캐시 설정 값
+    var MAX_CACHE_SIZE = 30;          // 최대 캐시 항목 수
+    var CACHE_TTL = 60 * 60 * 1000;   // 캐시 유효 시간 (1시간)
+    var jsonCache = {};               // { resource: { promise: p, timestamp: t } }
+
     /**
-     * Returns a promise for a JSON resource (URL) fetched via XHR. If the load fails, the promise rejects with an
-     * object describing the reason: {status: http-status-code, message: http-status-text, resource:}.
+     * 개선된 loadJson 함수: TTL 및 사이즈 관리 로직 추가
      */
     function loadJson(resource) {
+        var now = Date.now();
+        var cached = jsonCache[resource];
+
+        // 1. 캐시 존재 확인 및 만료 여부 체크 (TTL)
+        if (cached) {
+            if (now - cached.timestamp < CACHE_TTL) {
+                return cached.promise;
+            } else {
+                // 만료된 경우 삭제
+                delete jsonCache[resource];
+            }
+        }
+
+        // 2. 캐시 사이즈 관리: 최대 개수 초과 시 가장 오래된 항목 삭제
+        var keys = Object.keys(jsonCache);
+        if (keys.length >= MAX_CACHE_SIZE) {
+            var oldestKey = keys.reduce(function(a, b) {
+                return jsonCache[a].timestamp < jsonCache[b].timestamp ? a : b;
+            });
+            delete jsonCache[oldestKey];
+        }
+
         var d = when.defer();
+
+        // 3. 새로운 캐시 항목 등록 (Promise와 현재 시간 저장)
+        jsonCache[resource] = {
+            promise: d.promise,
+            timestamp: now
+        };
+
         d3.json(resource, function(error, result) {
-            return error ?
-                !error.status ?
-                    d.reject({status: -1, message: "Cannot load resource: " + resource, resource: resource}) :
-                    d.reject({status: error.status, message: error.statusText, resource: resource}) :
+            if (error) {
+                // 실패 시 다시 요청할 수 있도록 캐시에서 즉시 제거
+                delete jsonCache[resource];
+
+                var failure = !error.status ?
+                    {status: -1, message: "Cannot load resource: " + resource, resource: resource} :
+                    {status: error.status, message: error.statusText, resource: resource};
+                d.reject(failure);
+            } else {
                 d.resolve(result);
+            }
         });
+
         return d.promise;
     }
 
