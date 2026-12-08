@@ -27,9 +27,11 @@ DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
 POLYGON_LAYER = "land"
 
+
+# 최소·최대가 정확히 (np.float64(-90.0), np.float64(90.0))인 값은 [ 0.0625, 0.125, 0.25, 0.50, 1.0]
 GRID_STEP_DEG = 0.25
 TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
-TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG * 0.5, -GRID_STEP_DEG)
+TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG , -GRID_STEP_DEG)
 GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
 NY, NX = GRID_LON.shape
 
