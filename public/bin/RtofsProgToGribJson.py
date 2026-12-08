@@ -28,12 +28,32 @@ DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater
 POLYGON_LAYER = "land"
 
 
+GRADE_VALUES = {
+    "A": 0.0625,
+    "B": 0.125,
+    "C": 0.25,
+    "D": 0.50,
+    "E": 1.0,
+}
+
 # 최소·최대가 정확히 (np.float64(-90.0), np.float64(90.0))인 값은 [ 0.0625, 0.125, 0.25, 0.50, 1.0]
-GRID_STEP_DEG = 0.25
-TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
-TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG , -GRID_STEP_DEG)
-GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
-NY, NX = GRID_LON.shape
+GRID_STEP_DEG = None
+TARGET_LONS = None
+TARGET_LATS = None
+GRID_LON, GRID_LAT = (None, None)
+NY, NX = (None, None)
+
+
+def reset_target_grid(grid_step_key: str) -> None:
+    global GRID_STEP_DEG, TARGET_LONS, TARGET_LATS, GRID_LON, GRID_LAT, NY, NX
+
+    GRID_STEP_DEG = GRADE_VALUES[grid_step_key]
+    TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
+    TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG, -GRID_STEP_DEG)
+    GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
+    NY, NX = GRID_LON.shape
+
+
 
 VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
     ("서울 (내륙)", Point( 126.9780, 37.5665), True),
@@ -632,6 +652,13 @@ def creat_argparse() -> argparse.ArgumentParser:
         help="Whether a database insert occurred (default: Y)",
     )
     parser.add_argument(
+        "--grid_step_deg",
+        type=str,
+        default="C",
+        choices=["A", "B", "C", "D", "E"],
+        help="The value used to set GRID_STEP_DEG:[0.0625, 0.125, 0.25, 0.50, 1.0] (default: [C:0.25] )",
+    )
+    parser.add_argument(
         "--db_path",
         type=str,
         default=DEFAULT_DB_PATH,
@@ -641,6 +668,8 @@ def creat_argparse() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = creat_argparse().parse_args()
+
+    reset_target_grid(args.grid_step_deg)
 
     land_360 = load_land_360( topojson_path=args.topo_path, layer="land" , fill_antarctica=args.fill_antarctica)
 

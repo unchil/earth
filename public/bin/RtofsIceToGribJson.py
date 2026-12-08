@@ -23,14 +23,33 @@ DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater
 DEFAULT_MAX_DIST_DEG = 2.0
 
 
-# 최소·최대가 정확히 (np.float64(-90.0), np.float64(90.0))인 값은 [ 0.0625, 0.125, 0.25, 0.50, 1.0]
-GRID_STEP_DEG = 0.25
-TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
-TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG , -GRID_STEP_DEG)
-GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
-GRID_COORDS = np.column_stack((GRID_LON.ravel(), GRID_LAT.ravel()))
-NY, NX = GRID_LON.shape
 
+GRADE_VALUES = {
+    "A": 0.0625,
+    "B": 0.125,
+    "C": 0.25,
+    "D": 0.50,
+    "E": 1.0,
+}
+
+# 최소·최대가 정확히 (np.float64(-90.0), np.float64(90.0))인 값은 [ 0.0625, 0.125, 0.25, 0.50, 1.0]
+GRID_STEP_DEG = None
+TARGET_LONS = None
+TARGET_LATS = None
+GRID_LON, GRID_LAT = (None, None)
+GRID_COORDS = None
+NY, NX = (None, None)
+
+
+def reset_target_grid(grid_step_key: str) -> None:
+    global GRID_STEP_DEG, TARGET_LONS, TARGET_LATS, GRID_LON, GRID_LAT, GRID_COORDS, NY, NX
+
+    GRID_STEP_DEG = GRADE_VALUES[grid_step_key]
+    TARGET_LONS = np.arange(0.0, 360.0, GRID_STEP_DEG)
+    TARGET_LATS = np.arange(90.0, -90.0 - GRID_STEP_DEG, -GRID_STEP_DEG)
+    GRID_LON, GRID_LAT = np.meshgrid(TARGET_LONS, TARGET_LATS)
+    GRID_COORDS = np.column_stack((GRID_LON.ravel(), GRID_LAT.ravel()))
+    NY, NX = GRID_LON.shape
 
 
 
@@ -623,6 +642,13 @@ def main() -> None:
         help="Optional MT index range: --mt_range 0 0",
     )
     parser.add_argument(
+        "--grid_step_deg",
+        type=str,
+        default="C",
+        choices=["A", "B", "C", "D", "E"],
+        help="The value used to set GRID_STEP_DEG:[0.0625, 0.125, 0.25, 0.50, 1.0] (default: [C:0.25] )",
+    )
+    parser.add_argument(
         "--useDb",
         type=str,
         default="Y",
@@ -637,6 +663,9 @@ def main() -> None:
     )
 
     args = parser.parse_args()
+
+    reset_target_grid(args.grid_step_deg)
+
     conn: Optional[sqlite3.Connection] = None
     if args.useDb == "Y":
         conn = sqlite3.connect(args.db_path)
