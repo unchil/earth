@@ -646,9 +646,9 @@ def creat_argparse() -> argparse.ArgumentParser:
     parser.add_argument(
         "--grid_step_deg",
         type=str,
-        default="C",
+        default="B",
         choices=["A", "B", "C", "D", "E"],
-        help="The value used to set GRID_STEP_DEG:[0.0625, 0.125, 0.25, 0.50, 1.0] (default: [C:0.25] )",
+        help="The value used to set GRID_STEP_DEG:[0.0625, 0.125, 0.25, 0.50, 1.0] (default: B: 0.125 )",
     )
 
     parser.add_argument(
