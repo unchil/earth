@@ -18,7 +18,7 @@ import numpy as np
 ssl._create_default_https_context = ssl._create_unverified_context
 
 BASE_URL = "https://nomads.ncep.noaa.gov/cgi-bin/filter_gfs_1p00.pl"
-DIR_DOWNLOAD = Path("/Library/WebServer/Documents/data/download")
+DIR_DOWNLOAD = Path("/Library/WebServer/Documents/data/download/gfs_air")
 
 # RtofsInterpToGribJson2.py의 PROG_VARIABLE_SPECS 구조를 적용한 GFS 변수 스펙
 # output_type이 동일한 항목(u, v -> "wind")은 하나의 payload 리스트로 병합됨
