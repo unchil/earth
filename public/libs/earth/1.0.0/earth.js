@@ -650,6 +650,16 @@
                 arrowHead: false,
                 headDot: false,
                 buoyMode: true
+            },
+            stress: {
+                fadeAlpha: µ.isFF() ? 0.86 : 0.89,
+                lineWidth: 1.25,
+                maxAge: 65,
+                countScalar: PARTICLE_MULTIPLIER * 0.8,
+                arrowHead: true,
+                headDot: false,
+                buoyMode: false,
+                stressMode: true
             }
         };
 
@@ -757,6 +767,31 @@
                     g.fill();
                     return;
                 }
+
+                /*
+                if (preset.stress){
+                    g.beginPath();
+                    bucket.forEach(function(particle) {
+                        var x1 = particle.x, y1 = particle.y;
+                        var x2 = particle.xt, y2 = particle.yt;
+                        if (preset.stressMode) {
+                            x2 = x1 + (x2 - x1) * 0.75;
+                            y2 = y1 + (y2 - y1) * 0.75;
+                        }
+                        g.moveTo(x1, y1);
+                        g.lineTo(x2, y2);
+                        if (preset.arrowHead) {
+                            drawArrowHead(g, x1, y1, x2, y2);
+                        }
+                        particle.x = particle.xt;
+                        particle.y = particle.yt;
+                    });
+                    g.stroke();
+                    return;
+                }
+
+                 */
+
 
                 // 일반 궤적 / 화살표 / 펄스 꼬리 그리기
                 g.beginPath();

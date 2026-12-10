@@ -743,6 +743,159 @@ var products = function() {
             }
         },
 
+
+        /*
+      1. LHTFL (잠열 플럭스): 위쪽(지표 → 대기)이 (+)
+양수(+): 바다나 땅에서 물이 증발해 열을 대기 중으로 내보내는 상태입니다. 가장 흔하게 나타나는 모습으로, 증발이 활발해 구름·강수·대류 에너지를 대기에 공급합니다.
+
+음수(-): 반대로 공기 중의 수증기가 지표면이나 찬 표면에서 응결(이슬·서리 형성 등)하며 열을 지표로 내놓는 상태입니다.
+
+2. SHTFL (현열 플럭스): 위쪽(지표 → 대기)이 (+)
+양수(+): 지표면(뜨거운 땅이나 따뜻한 바다)이 위쪽 공기를 직접 데워주며 열이 올라가는 상태입니다. 낮 시간대 가열된 육지나 찬 공기 위로 따뜻한 해류가 흐를 때 자주 나타납니다.
+
+음수(-): 지표면보다 공기가 더 따뜻해서 열이 대기에서 지표면(바다·땅)으로 내려가는 상태입니다. 예를 들어 따뜻한 공기가 차가운 해수면 위를 지날 때 나타납니다.
+
+3. UFLX (동서 방향 운동량 플럭스): 동쪽이 (+), 서쪽이 (-)
+양수(+): 서풍 계열 바람이 지표면(특히 바다)을 동쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
+
+음수(-): 동풍 계열 바람이 지표면을 서쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다(예: 적도 무역풍대에서 서쪽으로 미는 힘).
+
+4. VFLX (남북 방향 운동량 플럭스): 북쪽이 (+), 남쪽이 (-)
+양수(+): 남풍 계열 바람이 지표면을 북쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
+
+음수(-): 북풍 계열 바람이 지표면을 남쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
+      */
+
+
+        /*
+        // UFLX + VFLX 결합 벡터 (Momentum Flux / Wind Stress, 단위: N/m^2)
+        "cfs_momentum_flux": {
+            matches: _.matches({param: "cfs", overlayType: "cfs_momentum_flux"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "vector",
+                    type: "cfs_momentum_flux",
+                    description: localize({
+                        name: {en: "Momentum Flux"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var uData = file[0].data, vData = file[1].data;
+                        return {
+                            header: file[0].header,
+                            interpolate: bilinearInterpolateVector,
+                            data: function(i) {
+                                var u = uData[i], v = vData[i];
+                                return µ.isValue(u) && µ.isValue(v) ? [u, v] : null;
+                            }
+                        };
+                    },
+                    units: [
+                        {label: "N/m²", conversion: function(x) { return x; }, precision: 2}
+                    ],
+                    scale: {
+                        bounds: [0, 1.2],
+                        gradient: µ.segmentedColorScale([
+                            [0.0,  [18, 34, 88]],     // 0.00 N/m²: 정온/극미약 응력 (딥 인디고-블루)
+                            [0.1,  [24, 95, 220]],    // 0.10 N/m²: 약한 표면 응력 (로열 블루)
+                            [0.25, [25, 185, 215]],   // 0.25 N/m²: 완만한 응력 (시안)
+                            [0.45, [55, 215, 135]],   // 0.45 N/m²: 보통 응력 (에메랄드 그린)
+                            [0.7,  [245, 215, 45]],   // 0.70 N/m²: 강한 무역풍·편서풍 응력 (옐로우)
+                            [0.95, [245, 120, 25]],   // 0.95 N/m²: 매우 강한 응력 (오렌지)
+                            [1.2,  [210, 35, 70]]     // 1.20 N/m²: 폭풍급 최대 응력 상한 (크림슨/레드)
+                        ])
+                    },
+                    particles: {velocityScale: 1/12000, maxIntensity: 1.2, style: "stress"}
+                });
+            }
+        },
+
+        // LHTFL 스칼라 (Latent Heat Net Flux, 단위: W/m^2)
+        "cfs_lhtfl": {
+            matches: _.matches({param: "cfs", overlayType: "cfs_lhtfl"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "cfs_lhtfl",
+                    description: localize({
+                        name: {en: "Latent Heat Flux"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        };
+                    },
+                    units: [
+                        {label: "W/m²", conversion: function(x) { return x; }, precision: 0}
+                    ],
+                    scale: {
+                        bounds: [-150, 450],
+                        gradient: µ.segmentedColorScale([
+                            [-150, [48, 28, 130]],   // -150 W/m²: 강한 응결/하향 잠열 (딥 퍼플-인디고)
+                            [-50,  [35, 110, 220]],  //  -50 W/m²: 약한 응결/하향 (로열 블루)
+                            [0,    [35, 195, 215]],  //    0 W/m²: 기준선 (시안)
+                            [100,  [75, 215, 130]],  //  100 W/m²: 보통 증발 (에메랄드 그린)
+                            [220,  [245, 215, 45]],  //  220 W/m²: 활발한 증발 (옐로우)
+                            [340,  [245, 125, 30]],  //  340 W/m²: 강한 증발 플럭스 (오렌지)
+                            [450,  [210, 35, 70]]    //  450 W/m²: 매우 강한 잠열 방출 (크림슨/레드)
+                        ])
+                    }
+                });
+            }
+        },
+
+        // SHTFL 스칼라 (Sensible Heat Net Flux, 단위: W/m^2)
+        "cfs_shtfl": {
+            matches: _.matches({param: "cfs", overlayType: "cfs_shtfl"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "cfs_shtfl",
+                    description: localize({
+                        name: {en: "Sensible Heat Flux"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        };
+                    },
+                    units: [
+                        {label: "W/m²", conversion: function(x) { return x; }, precision: 0}
+                    ],
+                    scale: {
+                        bounds: [-100, 350],
+                        gradient: µ.segmentedColorScale([
+                            [-100, [45, 22, 115]],   // -100 W/m²: 대기 → 지표 가열 (딥 퍼플-블루)
+                            [-30,  [32, 115, 220]],  //  -30 W/m²: 약한 하향 현열 (로열 블루)
+                            [0,    [30, 195, 215]],  //    0 W/m²: 기준선 (시안)
+                            [70,   [75, 215, 130]],  //   70 W/m²: 약한 상향 가열 (에메랄드 그린)
+                            [150,  [245, 215, 45]],  //  150 W/m²: 보통 현열 방출 (옐로우)
+                            [250,  [245, 125, 30]],  //  250 W/m²: 강한 지표 가열 (오렌지)
+                            [350,  [210, 35, 70]]    //  350 W/m²: 극심한 현열 플럭스 (크림슨/레드)
+                        ])
+                    }
+                });
+            }
+        },
+        */
         "off": {
             matches: _.matches({overlayType: "off"}),
             create: function() {
