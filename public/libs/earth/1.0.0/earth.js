@@ -768,8 +768,8 @@
                     return;
                 }
 
-                /*
-                if (preset.stress){
+
+                if (preset.stressMode){
                     g.beginPath();
                     bucket.forEach(function(particle) {
                         var x1 = particle.x, y1 = particle.y;
@@ -790,7 +790,7 @@
                     return;
                 }
 
-                 */
+
 
 
                 // 일반 궤적 / 화살표 / 펄스 꼬리 그리기
@@ -1246,6 +1246,7 @@
             d3.selectAll(".diag-mode").classed("invisible", mode !== "diag");
             d3.selectAll(".wind-mode").classed("invisible", mode !== "wind");
             d3.selectAll(".ice-mode").classed("invisible", mode !== "ice");
+            d3.selectAll(".flux-mode").classed("invisible", mode !== "flux");
             d3.select("#nav-backward-more").attr("title", "-1 Day");
             d3.select("#nav-backward").attr("title", "-3 Hours");
             d3.select("#nav-forward").attr("title", "+3 Hours");
@@ -1339,7 +1340,20 @@
                     };
                     configuration.save(ice);
                 }
+            } else if (selectedValue === "Flux") {
+                if (configuration.get("param") !== "flux") {
+                    stopCurrentAnimation(true);
+                    var flux = {
+                        param: "flux",
+                        surface: "surface",
+                        level: "currents",
+                        overlayType: "default",
+                        date:"current"
+                    };
+                    configuration.save(flux);
+                }
             }
+
         });
 
         // Keep mode-select synced with configuration.get("param")
@@ -1358,6 +1372,9 @@
                 }else if(param === "ice" ){
                     selectNode.value = "Ice";
                     d3.select("#overlay-select-ice").node().value = "IceCurrents";
+                }else if(param === "flux" ){
+                    selectNode.value = "Flux";
+                    d3.select("#overlay-select-flux").node().value = "FluxCurrents";
                 }
             }
         });
@@ -1624,6 +1641,50 @@
                 }
             }
         });
+
+
+        d3.select("#overlay-select-flux").on("change", function() {
+            var value = this.value;
+            switch (value) {
+                case "None":
+                    configuration.save({overlayType: "off"});
+                    break;
+                case "FluxCurrents":
+                    configuration.save({param: "flux",overlayType: "default"});
+                    break;
+                case "LHTFL":
+                    configuration.save({overlayType: "flux_slhtf"});
+                    break;
+                case "SHTFL":
+                    configuration.save({overlayType: "flux_ishf"});
+                    break;
+            }
+        });
+        configuration.on("change;overlayType", function(overlayType) {
+            var selectNode = d3.select("#overlay-select-flux").node();
+            if (!selectNode) return;
+
+            var value = "None";
+            if (overlayType === "off") {
+                value = "None";
+            } else if (overlayType === "default") {
+                value = "FluxCurrents";
+            } else if (overlayType === "flux_slhtf") {
+                value = "LHTFL";
+            } else if (overlayType === "flux_ishf") {
+                value = "SHTFL";
+            } else {
+                value = overlayType;
+            }
+
+            for (var i = 0; i < selectNode.options.length; i++) {
+                if (selectNode.options[i].value === value) {
+                    selectNode.selectedIndex = i;
+                    break;
+                }
+            }
+        });
+
 
         // Projection select element event handler and configuration listener
         var projectionMap = {

@@ -37,9 +37,9 @@ SUBREGION_DEFAULTS = {
 
 # 목표 1도 격자 정의 (노트북 기준)
 GRID_STEP_DEG = 1.0
-TARGET_LATS = np.linspace(-90.0, 90.0, 181)
+TARGET_LATS = np.linspace(90.0, -90.0, 181)
 TARGET_LONS = np.linspace(0.0, 359.0, 360)
-TARGET_LAT_B = np.linspace(-90.5, 90.5, 182)
+TARGET_LAT_B = np.linspace(90.5, -90.5, 182)
 TARGET_LON_B = np.linspace(-0.5, 359.5, 361)
 
 MODE = "flux"
@@ -164,7 +164,7 @@ def build_conservative_regridder(
     lon = np.asarray(ds["longitude"].values, dtype=np.float64)
 
     lat_mid = 0.5 * (lat[:-1] + lat[1:])
-    lat_b = np.concatenate([[-90.0], lat_mid, [90.0]])
+    lat_b = np.concatenate([[90.0], lat_mid, [-90.0]])
 
     lon_mid = 0.5 * (lon[:-1] + lon[1:])
     lon_b = np.concatenate([[0.0], lon_mid, [360.0]])
@@ -366,11 +366,7 @@ def decode_cfs_flux(use_db: str) -> None:
                         or ds.attrs.get("GRIB_centreDescription")
                         or "unknown"
                 )
-                ref_time = (
-                    pd.to_datetime(ds["time"].values).strftime("%Y%m%d%H")
-                    if "time" in ds
-                    else meta["init_time"]
-                )
+                ref_time = pd.to_datetime(ds["time"].values).strftime("%Y-%m-%dT%H:%M:%S.000Z")
 
                 specs = [
                     {

@@ -744,42 +744,19 @@ var products = function() {
         },
 
 
-        /*
-      1. LHTFL (잠열 플럭스): 위쪽(지표 → 대기)이 (+)
-양수(+): 바다나 땅에서 물이 증발해 열을 대기 중으로 내보내는 상태입니다. 가장 흔하게 나타나는 모습으로, 증발이 활발해 구름·강수·대류 에너지를 대기에 공급합니다.
 
-음수(-): 반대로 공기 중의 수증기가 지표면이나 찬 표면에서 응결(이슬·서리 형성 등)하며 열을 지표로 내놓는 상태입니다.
-
-2. SHTFL (현열 플럭스): 위쪽(지표 → 대기)이 (+)
-양수(+): 지표면(뜨거운 땅이나 따뜻한 바다)이 위쪽 공기를 직접 데워주며 열이 올라가는 상태입니다. 낮 시간대 가열된 육지나 찬 공기 위로 따뜻한 해류가 흐를 때 자주 나타납니다.
-
-음수(-): 지표면보다 공기가 더 따뜻해서 열이 대기에서 지표면(바다·땅)으로 내려가는 상태입니다. 예를 들어 따뜻한 공기가 차가운 해수면 위를 지날 때 나타납니다.
-
-3. UFLX (동서 방향 운동량 플럭스): 동쪽이 (+), 서쪽이 (-)
-양수(+): 서풍 계열 바람이 지표면(특히 바다)을 동쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
-
-음수(-): 동풍 계열 바람이 지표면을 서쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다(예: 적도 무역풍대에서 서쪽으로 미는 힘).
-
-4. VFLX (남북 방향 운동량 플럭스): 북쪽이 (+), 남쪽이 (-)
-양수(+): 남풍 계열 바람이 지표면을 북쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
-
-음수(-): 북풍 계열 바람이 지표면을 남쪽 방향으로 밀어내는 힘이 우세할 때 나타납니다.
-      */
-
-
-        /*
         // UFLX + VFLX 결합 벡터 (Momentum Flux / Wind Stress, 단위: N/m^2)
-        "cfs_momentum_flux": {
-            matches: _.matches({param: "cfs", overlayType: "cfs_momentum_flux"}),
+        "flux_currents": {
+            matches: _.matches({param: "flux"}),
             create: function(attr) {
                 return buildProduct({
                     field: "vector",
-                    type: "cfs_momentum_flux",
+                    type: "flux_currents",
                     description: localize({
-                        name: {en: "Momentum Flux"},
+                        name: {en: "Climate Flux"},
                         qualifier: {en: " @ Surface"}
                     }),
-                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    paths: [ earthDataServiceUrl(attr, "flux_currents") ],
                     date: gfsDate(attr),
                     builder: function(file) {
                         var uData = file[0].data, vData = file[1].data;
@@ -813,12 +790,12 @@ var products = function() {
         },
 
         // LHTFL 스칼라 (Latent Heat Net Flux, 단위: W/m^2)
-        "cfs_lhtfl": {
-            matches: _.matches({param: "cfs", overlayType: "cfs_lhtfl"}),
+        "flux_slhtf": {
+            matches: _.matches({param: "flux", overlayType: "flux_slhtf"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "cfs_lhtfl",
+                    type: "flux_slhtf",
                     description: localize({
                         name: {en: "Latent Heat Flux"},
                         qualifier: {en: " @ Surface"}
@@ -855,12 +832,12 @@ var products = function() {
         },
 
         // SHTFL 스칼라 (Sensible Heat Net Flux, 단위: W/m^2)
-        "cfs_shtfl": {
-            matches: _.matches({param: "cfs", overlayType: "cfs_shtfl"}),
+        "flux_ishf": {
+            matches: _.matches({param: "flux", overlayType: "flux_ishf"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
-                    type: "cfs_shtfl",
+                    type: "flux_ishf",
                     description: localize({
                         name: {en: "Sensible Heat Flux"},
                         qualifier: {en: " @ Surface"}
@@ -895,7 +872,7 @@ var products = function() {
                 });
             }
         },
-        */
+
         "off": {
             matches: _.matches({overlayType: "off"}),
             create: function() {
