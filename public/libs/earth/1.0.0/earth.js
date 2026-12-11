@@ -500,103 +500,7 @@
     }
 
 
-/*
-    function animate(globe, field, grids) {
-        if (!globe || !field || !grids) return;
 
-        var cancel = this.cancel;
-        var bounds = globe.bounds(view);
-        // maxIntensity is the velocity at which particle color intensity is maximum
-        var colorStyles = µ.windIntensityColorScale(INTENSITY_SCALE_STEP, grids.primaryGrid.particles.maxIntensity);
-        var buckets = colorStyles.map(function() { return []; });
-        var particleCount = Math.round(bounds.width * PARTICLE_MULTIPLIER);
-        if (µ.isMobile()) {
-            particleCount *= PARTICLE_REDUCTION;
-        }
-        var fadeFillStyle = µ.isFF() ? "rgba(0, 0, 0, 0.95)" : "rgba(0, 0, 0, 0.97)";  // FF Mac alpha behaves oddly
-
-        log.debug("particle count: " + particleCount);
-        var particles = [];
-        for (var i = 0; i < particleCount; i++) {
-            particles.push(field.randomize({age: _.random(0, MAX_PARTICLE_AGE)}));
-        }
-
-        function evolve() {
-            buckets.forEach(function(bucket) { bucket.length = 0; });
-            particles.forEach(function(particle) {
-                if (particle.age > MAX_PARTICLE_AGE) {
-                    field.randomize(particle).age = 0;
-                }
-                var x = particle.x;
-                var y = particle.y;
-                var v = field(x, y);  // vector at current position
-                var m = v[2];
-                if (m === null) {
-                    particle.age = MAX_PARTICLE_AGE;  // particle has escaped the grid, never to return...
-                }
-                else {
-                    var xt = x + v[0];
-                    var yt = y + v[1];
-                    if (field.isDefined(xt, yt)) {
-                        // Path from (x,y) to (xt,yt) is visible, so add this particle to the appropriate draw bucket.
-                        particle.xt = xt;
-                        particle.yt = yt;
-                        buckets[colorStyles.indexFor(m)].push(particle);
-                    }
-                    else {
-                        // Particle isn't visible, but it still moves through the field.
-                        particle.x = xt;
-                        particle.y = yt;
-                    }
-                }
-                particle.age += 1;
-            });
-        }
-
-        var g = d3.select("#animation").node().getContext("2d");
-        g.lineWidth = PARTICLE_LINE_WIDTH;
-        g.fillStyle = fadeFillStyle;
-
-        function draw() {
-            // Fade existing particle trails.
-            var prev = g.globalCompositeOperation;
-            g.globalCompositeOperation = "destination-in";
-            g.fillRect(bounds.x, bounds.y, bounds.width, bounds.height);
-            g.globalCompositeOperation = prev;
-
-            // Draw new particle trails.
-            buckets.forEach(function(bucket, i) {
-                if (bucket.length > 0) {
-                    g.beginPath();
-                    g.strokeStyle = colorStyles[i];
-                    bucket.forEach(function(particle) {
-                        g.moveTo(particle.x, particle.y);
-                        g.lineTo(particle.xt, particle.yt);
-                        particle.x = particle.xt;
-                        particle.y = particle.yt;
-                    });
-                    g.stroke();
-                }
-            });
-        }
-
-        (function frame() {
-            try {
-                if (cancel.requested) {
-                    field.release();
-                    return;
-                }
-                evolve();
-                draw();
-                setTimeout(frame, FRAME_RATE);
-            }
-            catch (e) {
-                report.error(e);
-            }
-        })();
-    }
-
- */
     /**
      * 벡터 필드 파티클 애니메이션 (스타일 선택 지원)
      * 지원 스타일:
@@ -1663,6 +1567,12 @@
                 case "FluxCurrents":
                     configuration.save({param: "flux",overlayType: "default"});
                     break;
+                case "IceCoverage":
+                    configuration.save({overlayType: "flux_siconc"});
+                    break;
+                case "IceThickness":
+                    configuration.save({overlayType: "flux_sithick"});
+                    break;
                 case "LHTFL":
                     configuration.save({overlayType: "flux_slhtf"});
                     break;
@@ -1680,6 +1590,10 @@
                 value = "None";
             } else if (overlayType === "default") {
                 value = "FluxCurrents";
+            } else if (overlayType === "flux_siconc") {
+                value = "IceCoverage";
+            } else if (overlayType === "flux_sithick") {
+                value = "IceThickness";
             } else if (overlayType === "flux_slhtf") {
                 value = "LHTFL";
             } else if (overlayType === "flux_ishf") {

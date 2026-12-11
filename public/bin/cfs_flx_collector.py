@@ -25,7 +25,7 @@ DIR_DOWNLOAD = Path("/Library/WebServer/Documents/data/download/cfs_flx")
 DB_PATH = Path("/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite")
 
 # 현재 페이지(filter_cfs_flx.pl)에 선택된 다운로드 조건 기본값
-DEFAULT_VARIABLES = ["LHTFL", "SHTFL", "UFLX", "VFLX"]
+DEFAULT_VARIABLES = ["ICEC", "ICETK", "LHTFL", "SHTFL", "UFLX", "VFLX"]
 DEFAULT_LEVELS = ["surface"]
 SUBREGION_DEFAULTS = {
     "subregion": "",

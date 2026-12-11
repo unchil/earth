@@ -922,7 +922,91 @@ var products = function() {
                 });
             }
         },
+// ICEC 스칼라 (Ice Cover / Sea Ice Concentration, cfgrib shortName: siconc, 단위: 0~1 비율)
+        "flux_siconc": {
+            matches: _.matches({param: "flux", overlayType: "flux_siconc"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "flux_siconc",
+                    description: localize({
+                        name: {en: "Ice Cover"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        };
+                    },
+                    units: [
+                        {label: "%",  conversion: function(x) { return x * 100; }, precision: 0},
+                        {label: "",   conversion: function(x) { return x; },       precision: 2}
+                    ],
+                    scale: {
+                        bounds: [0, 1],
+                        gradient: µ.segmentedColorScale([
+                            [0.0,  [20, 42, 95]],     // 0.00 (0%): 해빙 없음 / 개방 수역 (딥 블루)
+                            [0.15, [28, 115, 215]],   // 0.15 (15%): 해빙 경계선 / 저밀도 유빙 (로열 블루)
+                            [0.35, [28, 195, 215]],   // 0.35 (35%): 부분 해빙 (시안)
+                            [0.55, [75, 215, 130]],   // 0.55 (55%): 중간 밀집도 (에메랄드 그린)
+                            [0.75, [245, 215, 50]],   // 0.75 (75%): 고밀도 해빙 진입 (옐로우)
+                            [0.9,  [245, 125, 30]],   // 0.90 (90%): 매우 높은 피복률 (오렌지)
+                            [1.0,  [225, 45, 70]]     // 1.00 (100%): 완전 피복 / 밀집 해빙 (크림슨/레드)
+                        ])
+                    }
+                });
+            }
+        },
 
+        // ICETK 스칼라 (Ice Thickness, cfgrib shortName: sithick, 단위: m)
+        "flux_sithick": {
+            matches: _.matches({param: "flux", overlayType: "flux_sithick"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "flux_sithick",
+                    description: localize({
+                        name: {en: "Ice Thickness"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType) ],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                return data[i];
+                            }
+                        };
+                    },
+                    units: [
+                        {label: "m",  conversion: function(x) { return x; },       precision: 2},
+                        {label: "cm", conversion: function(x) { return x * 100; }, precision: 0}
+                    ],
+                    scale: {
+                        bounds: [0, 3],
+                        gradient: µ.segmentedColorScale([
+                            [0.0,  [18, 36, 88]],     // 0.00 m: 결빙 없음 / 개방 수역 (딥 인디고-블루)
+                            [0.2,  [25, 115, 225]],   // 0.20 m: 얇은 일년빙 / 신생빙 (로열 블루)
+                            [0.5,  [30, 195, 210]],   // 0.50 m: 중간-얇은 해빙 (시안)
+                            [1.0,  [90, 215, 115]],   // 1.00 m: 보통 두께 일년빙 (에메랄드 그린)
+                            [1.6,  [245, 215, 45]],   // 1.60 m: 두꺼운 일년빙 (옐로우)
+                            [2.3,  [245, 115, 30]],   // 2.30 m: 다년빙 전이 (오렌지)
+                            [3.0,  [200, 30, 65]]     // 3.00 m: 두꺼운 다년빙 상한 (크림슨/레드)
+                        ])
+                    }
+                });
+            }
+        },
         "off": {
             matches: _.matches({overlayType: "off"}),
             create: function() {
