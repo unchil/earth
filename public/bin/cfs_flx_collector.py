@@ -16,6 +16,10 @@ import pandas as pd
 import xarray as xr
 import xesmf as xe
 
+import warnings
+warnings.filterwarnings("ignore", category=UserWarning)
+
+
 
 # SSL 인증서 검증 비활성화 설정
 ssl._create_default_https_context = ssl._create_unverified_context
