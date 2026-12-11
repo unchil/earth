@@ -228,9 +228,10 @@
             log.debug("Download in progress--ignoring nav request.");
             return;
         }
-        var next = gridAgent.value().primaryGrid.navigate(step);
+        var primaryGrid = gridAgent.value().primaryGrid;
+        var next = primaryGrid.navigate(step);
         if (next) {
-            var param = configuration.attributes.param
+            var param = configuration.get("param");
             configuration.save(µ.dateToConfig(next, param));
         }
     }
@@ -1241,17 +1242,29 @@
         d3.select("#location-close").on("click", _.partial(clearLocationDetails, true));
 
         // Modify menu depending on what mode we're in.
+        function updateNavigation(mode) {
+            var step = mode === "flux" ? 2 : 1;
+            var hours = mode === "flux" ? 6 : 3;
+
+            d3.select("#nav-backward").attr("title", "-" + hours + " Hours")
+                .on("click", navigate.bind(null, -step));
+            d3.select("#nav-forward").attr("title", "+" + hours + " Hours")
+                .on("click", navigate.bind(null, +step));
+        }
+
         configuration.on("change:param", function(context, mode) {
             d3.selectAll(".prog-mode").classed("invisible", mode !== "prog");
             d3.selectAll(".diag-mode").classed("invisible", mode !== "diag");
             d3.selectAll(".wind-mode").classed("invisible", mode !== "wind");
             d3.selectAll(".ice-mode").classed("invisible", mode !== "ice");
             d3.selectAll(".flux-mode").classed("invisible", mode !== "flux");
+
             d3.select("#nav-backward-more").attr("title", "-1 Day");
-            d3.select("#nav-backward").attr("title", "-3 Hours");
-            d3.select("#nav-forward").attr("title", "+3 Hours");
             d3.select("#nav-forward-more").attr("title", "+1 Day");
+            updateNavigation(mode);
+
         });
+        updateNavigation(configuration.get("param"));
 
         /*
 
@@ -1396,8 +1409,6 @@
         // Add event handlers for the time navigation buttons.
         d3.select("#nav-backward-more").on("click", navigate.bind(null, -10));
         d3.select("#nav-forward-more" ).on("click", navigate.bind(null, +10));
-        d3.select("#nav-backward"     ).on("click", navigate.bind(null, -1));
-        d3.select("#nav-forward"      ).on("click", navigate.bind(null, +1));
         d3.select("#nav-now").on("click", function() { configuration.save({date: "current", hour: ""}); });
 
         d3.select("#option-show-grid").on("click", function() {

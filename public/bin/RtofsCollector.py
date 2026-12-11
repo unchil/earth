@@ -10,9 +10,13 @@ from urllib.parse import urljoin
 import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_DOWNLOAD_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "data", "download"))
+DEFAULT_DOWNLOAD_BASE_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "data", "download"))
 DEFAULT_FILE_TYPES = ["ice", "prog", "diag"]
 ALLOWED_FILE_TYPES = ["diag", "ice", "prog"]
+DEFAULT_DOWNLOAD_DIRS = {
+    ftype: os.path.join(DEFAULT_DOWNLOAD_BASE_DIR, ftype)
+    for ftype in ALLOWED_FILE_TYPES
+}
 
 
 def create_unverified_ssl_context():
@@ -110,6 +114,24 @@ def normalize_file_types(file_types):
     return tuple(normalized)
 
 
+def infer_file_type(filename):
+    """파일명(예: rtofs_glo_2ds_f000_ice.nc[.gz])에서 file_type을 추출"""
+    clean_name = filename[:-3] if filename.endswith(".gz") else filename
+    match = re.search(r"_(diag|ice|prog)\.nc$", clean_name)
+    if not match:
+        raise ValueError(f"파일명에서 file_type을 판별할 수 없습니다: {filename}")
+    return match.group(1)
+
+
+def resolve_download_dirs(download_dir, selected_types):
+    """선택된 file_types별 저장 디렉토리 딕셔너리를 반환"""
+    if download_dir is None:
+        return {ftype: DEFAULT_DOWNLOAD_DIRS[ftype] for ftype in selected_types}
+
+    base_dir = os.path.normpath(download_dir)
+    return {ftype: os.path.join(base_dir, ftype) for ftype in selected_types}
+
+
 def build_target_filenames(
         start_hour=0,
         step_hours=3,
@@ -136,7 +158,7 @@ def download_rtofs_2ds_range(
         start_hour=0,
         step_hours=3,
         duration_hours=36,
-        download_dir=DEFAULT_DOWNLOAD_DIR,
+        download_dir=None,
         file_types=DEFAULT_FILE_TYPES,
 ):
     if start_hour < 0:
@@ -147,10 +169,14 @@ def download_rtofs_2ds_range(
         raise ValueError("duration_hours는 0 이상이어야 합니다.")
 
     selected_types = normalize_file_types(file_types)
+    type_download_dirs = resolve_download_dirs(download_dir, selected_types)
 
     base_url = "https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/"
     print(f"Connecting to base URL: {base_url}")
-    os.makedirs(download_dir, exist_ok=True)
+    for ftype, target_dir in type_download_dirs.items():
+        os.makedirs(target_dir, exist_ok=True)
+        print(f"저장 경로 [{ftype}]: {os.path.abspath(target_dir)}")
+
     ssl_ctx = create_unverified_ssl_context()
 
     html_content = fetch_url(base_url, ssl_context=ssl_ctx)
@@ -232,14 +258,16 @@ def download_rtofs_2ds_range(
 
     completed_files = []
     for idx, (actual_filename, file_url) in enumerate(matched_files, start=1):
-        download_path = os.path.join(download_dir, actual_filename)
-        print(f"\n[{idx}/{len(matched_files)}] 다운로드 중: {actual_filename}")
+        ftype = infer_file_type(actual_filename)
+        target_dir = type_download_dirs[ftype]
+        download_path = os.path.join(target_dir, actual_filename)
+        print(f"\n[{idx}/{len(matched_files)}] 다운로드 중 ({ftype}): {actual_filename}")
         print(f"URL: {file_url}")
 
         if not stream_download(file_url, download_path, ssl_context=ssl_ctx):
             continue
 
-        final_path = extract_if_gzipped(download_path, download_dir)
+        final_path = extract_if_gzipped(download_path, target_dir)
         if final_path:
             completed_files.append(final_path)
             print(f"완료: {os.path.abspath(final_path)}")
@@ -248,6 +276,9 @@ def download_rtofs_2ds_range(
 
 
 def parse_args():
+    default_dirs_help = ", ".join(
+        f"{ftype}: {DEFAULT_DOWNLOAD_DIRS[ftype]}" for ftype in ALLOWED_FILE_TYPES
+    )
     parser = argparse.ArgumentParser(
         description="NOAA RTOFS 2ds 예측 파일 범위 다운로드 스크립트"
     )
@@ -272,8 +303,8 @@ def parse_args():
     parser.add_argument(
         "--download-dir",
         type=str,
-        default=DEFAULT_DOWNLOAD_DIR,
-        help=f"파일 저장 경로(기본값: {DEFAULT_DOWNLOAD_DIR})",
+        default=None,
+        help=f"파일 저장 기준 경로(미지정 시 타입별 기본 경로 사용: {default_dirs_help})",
     )
     parser.add_argument(
         "--file-types",

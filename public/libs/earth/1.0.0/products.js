@@ -61,11 +61,12 @@ var products = function() {
     }
 
     /**
-     * Returns a date for the chronologically next or previous GFS data layer. How far forward or backward in time
-     * to jump is determined by the step. Steps of ±1 move in 3-hour jumps, and steps of ±10 move in 24-hour jumps.
+     * Returns a date for the chronologically next or previous data layer. Steps of ±1 move 3 hours, ±2 move 6 hours,
+     * and ±10 move 24 hours.
      */
     function gfsStep(date, step) {
-        var offset = (step > 1 ? 8 : step < -1 ? -8 : step) * 3, adjusted = new Date(date);
+        var offset = Math.abs(step) === 10 ? (step < 0 ? -24 : 24) : step * 3;
+        var adjusted = new Date(date);
         adjusted.setHours(adjusted.getHours() + offset);
         return adjusted;
     }

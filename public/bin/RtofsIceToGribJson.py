@@ -16,7 +16,7 @@ import xarray as xr
 
 
 MODE = "ice"
-DEFAULT_DOWNLOAD_DIR = "/Library/WebServer/Documents/data/download"
+DEFAULT_DOWNLOAD_DIR = f"/Library/WebServer/Documents/data/download/{MODE}"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_SHARED_GRID_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_shared_grid.pkl"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
