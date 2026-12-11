@@ -390,6 +390,7 @@ var µ = function() {
      *
      * @returns {Array} array of scaled derivatives [dx/dλ, dy/dλ, dx/dφ, dy/dφ]
      */
+    /*
     function distortion(projection, λ, φ, x, y) {
         var hλ = λ < 0 ? H : -H;
         var hφ = φ < 0 ? H : -H;
@@ -399,6 +400,31 @@ var µ = function() {
         // Meridian scale factor (see Snyder, equation 4-3), where R = 1. This handles issue where length of 1° λ
         // changes depending on φ. Without this, there is a pinching effect at the poles.
         var k = Math.cos(φ / 360 * τ);
+
+        return [
+            (pλ[0] - x) / hλ / k,
+            (pλ[1] - y) / hλ / k,
+            (pφ[0] - x) / hφ,
+            (pφ[1] - y) / hφ
+        ];
+    }
+
+     */
+
+    function distortion(projection, λ, φ, x, y) {
+        var hλ = λ < 0 ? H : -H;
+        var hφ = φ < 0 ? H : -H;
+        var pλ = projection([λ + hλ, φ]);
+        var pφ = projection([λ, φ + hφ]);
+
+        if (!pλ || !pφ) {
+            return [0, 0, 0, 0];
+        }
+
+        var k = Math.cos(φ / 360 * τ);
+        if (Math.abs(k) < 1e-4) {
+            return [0, 0, 0, 0];
+        }
 
         return [
             (pλ[0] - x) / hλ / k,

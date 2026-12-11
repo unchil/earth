@@ -416,6 +416,7 @@
         return field;
     }
 
+    /*
     function distort(projection, λ, φ, x, y, scale, wind) {
         var u = wind[0] * scale;
         var v = wind[1] * scale;
@@ -424,6 +425,35 @@
         // Scale distortion vectors by u and v, then add.
         wind[0] = d[0] * u + d[2] * v;
         wind[1] = d[1] * u + d[3] * v;
+        return wind;
+    }
+
+     */
+
+    function distort(projection, λ, φ, x, y, scale, wind) {
+        var u = wind[0] * scale;
+        var v = wind[1] * scale;
+        var d = µ.distortion(projection, λ, φ, x, y);
+
+        var dx = d[0] * u + d[2] * v;
+        var dy = d[1] * u + d[3] * v;
+
+        // 한 프레임당 최대 이동 픽셀 제한 (대각선 튀는 현상 방지)
+        var maxStep = 15; // 상황에 맞게 10~20 사이로 조정
+        var dist = Math.sqrt(dx * dx + dy * dy);
+        if (!isFinite(dist) || dist > maxStep) {
+            if (!isFinite(dist) || dist === 0) {
+                wind[0] = 0;
+                wind[1] = 0;
+            } else {
+                var ratio = maxStep / dist;
+                wind[0] = dx * ratio;
+                wind[1] = dy * ratio;
+            }
+        } else {
+            wind[0] = dx;
+            wind[1] = dy;
+        }
         return wind;
     }
 
@@ -619,8 +649,12 @@
                         buckets[colorStyles.indexFor(m)].push(particle);
                     }
                     else {
+                        /*
                         particle.x = xt;
                         particle.y = yt;
+                         */
+                        // 경계를 벗어나면 점프하지 않고 다음 프레임에 새 위치에서 시작
+                        particle.age = preset.maxAge;
                     }
                 }
                 particle.age += 1;
