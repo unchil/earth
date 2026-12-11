@@ -27,6 +27,8 @@ Operational model outputs are sourced from **[NOAA NCEP NOMADS](https://nomads.n
 | **NOMADS** | https://nomads.ncep.noaa.gov/ | NOAA/NCEP operational forecast server (HTTP/HTTPS, GRIB filter, OPeNDAP) |
 | **GFS (prod)** | https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/ | Global Forecast System GRIB2 atmospheric products (`gfs.YYYYMMDD/CC/atmos/`, 00/06/12/18Z cycles) |
 | **RTOFS (prod)** | https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/ | Global Real-Time Ocean Forecast System NetCDF products (`rtofs.YYYYMMDD/`, prognostic / diagnostic / ice) |
+| **CFS (flx)** | https://nomads.ncep.noaa.gov/cgi-bin/filter_cfs_flx.pl | Climate Forecast System GRIB2 surface flux products (`cfs.YYYYMMDD/CC/6hrly_grib_01/`) |
+
 
 ---
 
@@ -69,6 +71,15 @@ Sea ice drift and physical ice properties at surface.
 | **Temperature** | Sea ice temperature | `°C`, `°F`, `K` | `-40` to `0 °C` |
 | **Coverage** | Sea ice concentration / coverage fraction | — | `0` to `1` |
 | **Thickness** | Sea ice thickness | `m` | `0` to `2 m` |
+
+#### 5. Surface Fluxes (`flux` / `cfs`)
+Surface energy exchange and momentum flux overlays sourced from NOAA CFS (Climate Forecast System).
+
+| Overlay | Description | Units | Color Scale Bounds |
+|:---|:---|:---|:---|
+| **Latent Heat Flux** | Surface latent heat net flux (`LHTFL`, evaporation/condensation energy transfer) | `W/m²` | `-500` to `500 W/m²` |
+| **Sensible Heat Flux** | Surface sensible heat net flux (`SHTFL`, conduction/convection heat exchange) | `W/m²` | `-200` to `500 W/m²` |
+| **Momentum Flux / Wind Stress** | Surface zonal and meridional momentum flux / wind stress vector (`UFLX`, `VFLX`) | `N/m²`, `Pa` | `0` to `1.5 N/m²` |
 
 ---
 
