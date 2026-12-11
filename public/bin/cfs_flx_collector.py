@@ -203,6 +203,8 @@ def interpolate_variable_xesmf(
     lat = np.asarray(da["latitude"].values, dtype=np.float64)
     lon = np.asarray(da["longitude"].values, dtype=np.float64)
 
+    da = da.fillna(0.0)
+
     da_in = xr.DataArray(
         np.asarray(da.values, dtype=np.float64),
         dims=["lat", "lon"],
@@ -360,6 +362,7 @@ def decode_cfs_flux(use_db: str) -> None:
             ) as ds:
 
                 ds = ds.sortby("latitude", ascending=False)
+
 
                 if regridder is None:
                     regridder = build_conservative_regridder(ds, DEFAULT_WEIGHTS_PATH,)
