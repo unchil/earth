@@ -189,13 +189,11 @@
         report.status("Downloading...");
         return µ.loadJson(resource).then(function(topo) {
             if (cancel.requested) return null;
-            log.time("building meshes");
             var o = topo.objects;
             var coastLo = topojson.feature(topo, o.land2);
             var coastHi = topojson.feature(topo, o.land1);
             var lakesLo = topojson.feature(topo, o.lakes_110m);
             var lakesHi = topojson.feature(topo, o.lakes_50m);
-            log.timeEnd("building meshes");
             return {
                 coastLo: coastLo,
                 coastHi: coastHi,
@@ -219,7 +217,7 @@
 
     function buildGrids() {
         report.status("Downloading...");
-        log.time("build grids");
+
         // UNDONE: upon failure to load a product, the unloaded product should still be stored in the agent.
         //         this allows us to use the product for navigation and other state.
         var cancel = this.cancel;
@@ -228,7 +226,7 @@
             return product.load(cancel);
         });
         return when.all(loaded).then(function(products) {
-            log.time("build grids");
+
             return {primaryGrid: products[0], overlayGrid: products[1] || products[0]};
         }).ensure(function() {
             downloadsInProgress--;
@@ -252,7 +250,6 @@
         if (!mesh || !globe) return null;
 
         report.status("Rendering Globe...");
-        log.time("rendering map");
 
         // UNDONE: better way to do the following?
         var dispatch = _.clone(Backbone.Events);
@@ -275,6 +272,7 @@
         function drawLocationMark(point, coord) {
             // show the location on the map if defined
             if (fieldAgent.value() && !fieldAgent.value().isInsideBoundary(point[0], point[1])) {
+
                 // UNDONE: Sometimes this is invoked on an old, released field, because new one has not been
                 //         built yet, causing the mark to not get drawn.
                 return;  // outside the field boundary, so ignore.
@@ -329,14 +327,11 @@
             inputController.globe(globe);
         });
 
-        log.timeEnd("rendering map");
         return "ready";
     }
 
     function createMask(globe) {
         if (!globe) return null;
-
-        log.time("render mask");
 
         // Create a detached canvas, ask the model to define the mask polygon, then fill with an opaque color.
         var width = view.width, height = view.height;
@@ -348,7 +343,7 @@
 
         var imageData = context.getImageData(0, 0, width, height);
         var data = imageData.data;  // layout: [r, g, b, a, r, g, b, a, ...]
-        log.timeEnd("render mask");
+
         return {
             imageData: imageData,
             isVisible: function(x, y) {
@@ -463,8 +458,6 @@
         var mask = createMask(globe);
         var primaryGrid = grids.primaryGrid;
         var overlayGrid = grids.overlayGrid;
-
-        log.time("interpolating field");
         var d = when.defer(), cancel = this.cancel;
 
         var projection = globe.projection;
@@ -535,7 +528,7 @@
                 d.reject(e);
             }
             report.progress(1);  // 100% complete
-            log.timeEnd("interpolating field");
+
         })();
 
         return d.promise;
@@ -620,7 +613,7 @@
         }
         var fadeFillStyle = "rgba(0, 0, 0, " + preset.fadeAlpha + ")";
 
-        log.debug("particle style: " + style + ", count: " + particleCount);
+        log.info("particle style: " + style + ", count: " + particleCount);
         var particles = [];
         for (var i = 0; i < particleCount; i++) {
             particles.push(field.randomize({age: _.random(0, preset.maxAge)}));
