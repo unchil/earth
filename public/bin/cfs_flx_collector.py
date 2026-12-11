@@ -358,6 +358,9 @@ def decode_cfs_flux(use_db: str) -> None:
                         "indexpath": "",
                     },
             ) as ds:
+
+                ds = ds.sortby("latitude", ascending=False)
+
                 if regridder is None:
                     regridder = build_conservative_regridder(ds, DEFAULT_WEIGHTS_PATH,)
 
