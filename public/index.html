@@ -4,6 +4,14 @@
     <meta charset="utf-8">
     <title>earth</title>
     <link rel="stylesheet" type="text/css" href="./styles/styles.css"/>
+
+    <script  src="https://cdn.jsdelivr.net/npm/underscore@1.13.8/underscore-min.js"></script>
+    <script  src="https://cdn.jsdelivr.net/npm/backbone@1.6.1/backbone-min.js"></script>
+    <script  src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"></script>
+    <script  src="https://cdn.jsdelivr.net/npm/d3-geo-projection@4.0.1/dist/d3-geo-projection.min.js"></script>
+    <script  src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+    <script  src="https://cdn.jsdelivr.net/npm/when@3.7.8/dist/browser/when.min.js"></script>
+
 </head>
 <body data-lang="en">
     <div id="display">
@@ -107,7 +115,7 @@
                     <select id="overlay-select-prog">
                         <option value="None" >None</option>
                         <option value="Currents" selected>Currents</option>
-                        <option value="SeaSurfaceTemperature">Temperature</option>
+                        <option value="SeaSurfaceTemperature">Temperature</o ption>
                         <option value="SeaSurfaceSalinity" >Salinity</option>
                     </select>
                 </div>
@@ -172,20 +180,14 @@
         </div>
         <button id="show-menu" title="menu">Control Panel</button>
     </div>
-
-    <script src="./libs/underscore.js/1.6.0/underscore.js" charset="utf-8"></script>
-    <script src="./libs/backbone.js/1.1.0/backbone.js" charset="utf-8"></script>
-    <script src="./libs/topojson/1.1.0/topojson.js" charset="utf-8"></script>
-
-    <script src="./libs/d3/3.3.10/d3.js" charset="utf-8"></script>
-    <script src="./libs/d3.geo/0.0.0/d3.geo.projection.v0.min.js" charset="utf-8"></script>
-    <script src="./libs/d3.geo/0.0.0/d3.geo.polyhedron.v0.min.js" charset="utf-8"></script>
-    <script src="./libs/when/2.6.0/when.js" charset="utf-8"></script>
-
-    <script src="./libs/earth/1.0.0/micro.js" charset="utf-8"></script>
-    <script src="./libs/earth/1.0.0/globes.js" charset="utf-8"></script>
-    <script src="./libs/earth/1.0.0/products.js" charset="utf-8"></script>
-    <script src="./libs/earth/1.0.0/earth.js" charset="utf-8"></script>
-
 </body>
+
+
+
+<script  src="./js/micro.js"></script>
+<script  src="./js/globes.js"></script>
+<script  src="./js/products.js"></script>
+<script  src="./js/earth.js"></script>
+
+
 </html>

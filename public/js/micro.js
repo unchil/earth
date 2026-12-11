@@ -352,18 +352,16 @@ var µ = function() {
             timestamp: now
         };
 
-        d3.json(resource, function(error, result) {
-            if (error) {
-                // 실패 시 다시 요청할 수 있도록 캐시에서 즉시 제거
-                delete jsonCache[resource];
+        d3.json(resource).then(function(result) {
+            d.resolve(result);
+        }, function(error) {
+            // 실패 시 다시 요청할 수 있도록 캐시에서 즉시 제거
+            delete jsonCache[resource];
 
-                var failure = !error.status ?
-                    {status: -1, message: "Cannot load resource: " + resource, resource: resource} :
-                    {status: error.status, message: error.statusText, resource: resource};
-                d.reject(failure);
-            } else {
-                d.resolve(result);
-            }
+            var failure = !error.status ?
+                {status: -1, message: "Cannot load resource: " + resource, resource: resource} :
+                {status: error.status, message: error.statusText, resource: resource};
+            d.reject(failure);
         });
 
         return d.promise;

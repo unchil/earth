@@ -73,7 +73,7 @@
 
 
     function buildInputController() {
-        var globe, op = null;
+        var globe, op = null, syncingZoom = false;
 
         /**
          * @returns {Object} an object to represent the state for one move operation.
@@ -87,12 +87,14 @@
             };
         }
 
-        var zoom = d3.behavior.zoom()
-            .on("zoomstart", function() {
-                op = op || newOp(d3.mouse(this), zoom.scale());  // a new operation begins
+        var zoom = d3.zoom()
+            .on("start", function(event) {
+                if (syncingZoom) return;
+                op = op || newOp(d3.pointer(event.sourceEvent || event, this), d3.zoomTransform(this).k);
             })
-            .on("zoom", function() {
-                var currentMouse = d3.mouse(this), currentScale = d3.event.scale;
+            .on("zoom", function(event) {
+                if (syncingZoom) return;
+                var currentMouse = d3.pointer(event.sourceEvent || event, this), currentScale = event.transform.k;
                 op = op || newOp(currentMouse, 1);  // Fix bug on some browsers where zoomstart fires out of order.
                 if (op.type === "click" || op.type === "spurious") {
                     var distanceMoved = µ.distance(currentMouse, op.startMouse);
@@ -112,7 +114,8 @@
                 op.manipulator.move(op.type === "zoom" ? null : currentMouse, currentScale);
                 dispatch.trigger("move");
             })
-            .on("zoomend", function() {
+            .on("end", function() {
+                if (syncingZoom) return;
                 op.manipulator.end();
                 if (op.type === "click") {
                     dispatch.trigger("click", op.startMouse, globe.projection.invert(op.startMouse) || []);
@@ -129,6 +132,15 @@
                 dispatch.trigger("moveEnd");
             }
         }, MOVE_END_WAIT);  // wait for a bit to decide if user has stopped moving the globe
+
+        function setZoomScale(scale) {
+            syncingZoom = true;
+            try {
+                d3.select("#display").call(zoom.transform, d3.zoomIdentity.scale(scale));
+            } finally {
+                syncingZoom = false;
+            }
+        }
 
         d3.select("#display").call(zoom);
         d3.select("#show-location").on("click", function() {
@@ -155,7 +167,7 @@
             }
             dispatch.trigger("moveStart");
             globe.orientation(configuration.get("orientation"), view);
-            zoom.scale(globe.projection.scale());
+            setZoomScale(globe.projection.scale());
             dispatch.trigger("moveEnd");
         }
 
@@ -255,7 +267,7 @@
         // Create new map svg elements.
         globe.defineMap(d3.select("#map"), d3.select("#foreground"));
 
-        var path = d3.geo.path().projection(globe.projection).pointRadius(7);
+        var path = d3.geoPath(globe.projection).pointRadius(7);
         var coastline = d3.select(".coastline");
         var lakes = d3.select(".lakes");
         d3.selectAll("path").attr("d", path);  // do an initial draw -- fixes issue with safari
@@ -826,8 +838,8 @@
             }
 
             // Show custom tooltip on hover.
-            colorBar.on("mousemove", function() {
-                var x = d3.mouse(this)[0];
+            colorBar.on("mousemove", function(event) {
+                var x = d3.pointer(event, this)[0];
                 var actualWidth = this.offsetWidth || c.width;
                 var pct = µ.clamp(x / actualWidth, 0, 1);
                 var value = µ.spread(pct, bounds[0], bounds[1]);
@@ -843,8 +855,8 @@
 
                 tooltip
                     .style("display", "block")
-                    .style("left", (d3.event.pageX + 10) + "px")
-                    .style("top", (d3.event.pageY - 25) + "px")
+                    .style("left", (event.pageX + 10) + "px")
+                    .style("top", (event.pageY - 25) + "px")
                     .text(µ.formatScalar(value, units) + (units.label ? " " + units.label : ""));
             });
             colorBar.on("mouseout", function() {
