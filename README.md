@@ -9,7 +9,7 @@
 
 
 ## A newly customized screenShot in my repository 
-![earth preview](https://github.com/unchil/earth/tree/main/public/screenshot/screenshot.gif?raw=true)
+![earth preview](https://github.com/unchil/earth/tree/main/public/screenshot/screenshot.gif)
 
 
 ### Topology file currently in use
