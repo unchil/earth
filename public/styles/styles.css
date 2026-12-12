@@ -422,12 +422,7 @@ a:hover {
     font-weight: 700;
     margin-bottom: 2px;
 }
-#overlay-top-banner .banner-title {
-    font-size: 15px;
-    font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 4px;
-}
+
 
 #overlay-top-banner .banner-meta {
     margin-top: 6px;
@@ -450,12 +445,7 @@ a:hover {
     font-family: monospace;
 }
 
-#overlay-top-banner .banner-stops {
-    margin-top: 6px;
-    font-size: 11px;
-    color: #94a3b8;
-    word-break: keep-all;
-}
+
 #overlay-top-banner .banner-guide {
     margin-top: 6px;
     padding-top: 6px;

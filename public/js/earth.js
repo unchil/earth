@@ -411,19 +411,7 @@
         return field;
     }
 
-    /*
-    function distort(projection, λ, φ, x, y, scale, wind) {
-        var u = wind[0] * scale;
-        var v = wind[1] * scale;
-        var d = µ.distortion(projection, λ, φ, x, y);
 
-        // Scale distortion vectors by u and v, then add.
-        wind[0] = d[0] * u + d[2] * v;
-        wind[1] = d[1] * u + d[3] * v;
-        return wind;
-    }
-
-     */
 
     function distort(projection, λ, φ, x, y, scale, wind) {
         var u = wind[0] * scale;
@@ -642,10 +630,6 @@
                         buckets[colorStyles.indexFor(m)].push(particle);
                     }
                     else {
-                        /*
-                        particle.x = xt;
-                        particle.y = yt;
-                         */
                         // 경계를 벗어나면 점프하지 않고 다음 프레임에 새 위치에서 시작
                         particle.age = preset.maxAge;
                     }
@@ -1071,88 +1055,21 @@
             return el.options[el.selectedIndex].text;
         }
 
-        var OVERLAY_PLAIN_GUIDE = {
-            off: {
-                params: ["None"],
-                summary: "컬러 오버레이를 끈 상태입니다. 기본 바람·해류·해빙 흐름 입자만 표시됩니다."
-            },
-            wind: {
-                params: ["UGRD", "VGRD"],
-                summary: "공기가 동서(U)·남북(V) 방향으로 얼마나 세게 부는지 보여줍니다. 색이 진하거나 밝을수록 강풍입니다."
-            },
-            air_temperature: {
-                params: ["TMP"],
-                summary: "선택한 고도나 지표 부근 공기의 온도입니다. 0°C(273.15 K) 기준으로 한랭·온난 기단 분포를 파악할 수 있습니다."
-            },
-            relative_humidity: {
-                params: ["RH"],
-                summary: "공기가 머금을 수 있는 수증기량 대비 실제 습도 비율(%)입니다. 높을수록 구름 생성이나 비가 올 가능성이 큽니다."
-            },
-            prog_currents: {
-                params: ["u_velocity", "v_velocity"],
-                summary: "바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다."
-            },
-            prog_sea_surface_temperature: {
-                params: ["sst"],
-                summary: "바닷물 표면 온도(SST)입니다. 따뜻한 난류와 차가운 한류의 경계, 해양 열파 등을 확인할 수 있습니다."
-            },
-            prog_sea_surface_salinity: {
-                params: ["sss"],
-                summary: "바다 표면의 염분 농도(psu)입니다. 큰 강물이 유입되는 연안은 낮고, 증발이 활발한 외양은 높게 나타납니다."
-            },
-            diag_currents: {
-                params: ["u_barotropic_velocity", "v_barotropic_velocity"],
-                summary: "수심 전체를 평균낸 순압 해류 흐름입니다. 물기둥 전체가 함께 움직이는 큰 순환 특성을 보여줍니다."
-            },
-            diag_sea_surface_elevation: {
-                params: ["ssh"],
-                summary: "기준면 대비 해수면 높이 차이(m)입니다. 해류 기울기나 수온·기압 변화에 따른 해수면 변동을 나타냅니다."
-            },
-            diag_surface_boundary_layer_thickness: {
-                params: ["surface_boundary_layer_thickness"],
-                summary: "바람과 표면 작용의 영향을 직접 받는 바닷물 층의 두께(m)입니다."
-            },
-            diag_ocean_mixed_layer_thickness: {
-                params: ["mixed_layer_thickness"],
-                summary: "수온과 밀도가 비교적 고르게 섞여 있는 해양 혼합층 깊이(m)입니다. 깊을수록 열 저장 용량이 큽니다."
-            },
-            ice_currents: {
-                params: ["ice_uvelocity", "ice_vvelocity"],
-                summary: "극지방 바다 얼음(해빙)이 바람과 해류를 타고 이동하는 속도와 방향입니다."
-            },
-            ice_temperature: {
-                params: ["ice_temperature"],
-                summary: "바다 얼음 표면의 온도입니다. 어는점(0°C)에 가까울수록 얼음이 녹기 쉬운 상태입니다."
-            },
-            ice_coverage: {
-                params: ["ice_coverage", "ICEC / siconc"],
-                summary: "해당 구역이 바다 얼음으로 덮인 비율(0~1)입니다. 1에 가까울수록 빽빽하게 얼어 있습니다."
-            },
-            ice_thickness: {
-                params: ["ice_thickness", "ICETK / sithick"],
-                summary: "바다 얼음의 두께(m)입니다. 두꺼울수록 계절 변화에도 잘 녹지 않는 다년생 얼음일 가능성이 높습니다."
-            },
-            flux_currents: {
-                params: ["UFLX", "VFLX"],
-                summary: "바람이 바다나 지표면을 밀며 전달하는 운동량 플럭스(바람 응력, N/m²)입니다. 해류를 움직이는 힘입니다."
-            },
-            flux_slhtf: {
-                params: ["LHTFL"],
-                summary: "증발과 응결 과정에서 오가는 잠열 플럭스(W/m²)입니다. 양수(+)면 증발로 열이 방출되고, 음수(-)면 응결 등 반대 방향을 뜻합니다."
-            },
-            flux_ishf: {
-                params: ["SHTFL"],
-                summary: "온도 차이에 의해 지표와 대기 사이에 직접 주고받는 현열 플럭스(W/m²)입니다."
-            },
-            flux_siconc: {
-                params: ["ICEC", "siconc"],
-                summary: "기후 플럭스(CFS) 자료 기준 해빙 면적 비율입니다. 0~1(또는 0~100%) 범위로 얼음 분포를 보여줍니다."
-            },
-            flux_sithick: {
-                params: ["ICETK", "sithick"],
-                summary: "기후 플럭스(CFS) 자료 기준 해빙 두께(m)입니다."
-            }
-        };
+
+        function renderOverlayBannerGuide(guideInfo, fallbackType) {
+            var resolved = guideInfo || {
+                params: [fallbackType || "default"],
+                summary: "선택한 기상·해양 모델의 변수 분포를 색상 스케일로 나타낸 오버레이입니다."
+            };
+            var paramBadges = (resolved.params || [])
+                .map(function(p) { return "<span class=\"param-tag\">" + p + "</span>"; })
+                .join("");
+
+            d3.select("#banner-overlay-guide").html(
+                paramBadges + "<span>" + resolved.summary + "</span>"
+            );
+        }
+
 
         function updateTopOverlayBanner() {
             var banner = d3.select("#overlay-top-banner");
@@ -1163,18 +1080,23 @@
             var modeText = MODE_LABELS[param] || param;
             var selectedOptionText = getSelectedOverlayOptionLabel(param, overlayType);
 
-            if (overlayType === "off") {
-                d3.select("#banner-mode-label").text("MODE: " + modeText);
-               // d3.select("#banner-overlay-title").text("Overlay: None (Off)");
-                d3.select("#banner-overlay-meta").html("<span>표시 중인 스칼라 오버레이 없음</span>");
-             //   d3.select("#banner-overlay-stops").text("");
-                banner.classed("hidden", false);
-                return;
-            }
 
             // products.js 의 FACTORIES 기반으로 현재 선택에 해당하는 product 스펙 조회
             var attr = _.clone(configuration.attributes);
             var product = (products.factoryProductFor && products.factoryProductFor(attr)) || null;
+
+            if (overlayType === "off") {
+                d3.select("#banner-mode-label").text("MODE: " + modeText + "  |  OVERLAY: " + selectedOptionText);
+                d3.select("#banner-overlay-meta").html("<span>표시 중인 스칼라 오버레이 없음</span>");
+
+                renderOverlayBannerGuide(
+                    (product && product.guide) || null,
+                    "off"
+                );
+                banner.classed("hidden", false);
+                return;
+            }
+
 
             // 만약 gridAgent에 이미 로드된 overlayGrid/primaryGrid가 있다면 실제 로드된 scale/source 보완
             var grids = gridAgent.value();
@@ -1219,37 +1141,14 @@
 
 
             d3.select("#banner-mode-label").text("MODE: " + modeText + "  |  OVERLAY: " + selectedOptionText);
-          //  d3.select("#banner-overlay-title").text(descTitle + " (" + productType + ")");
-            d3.select("#banner-overlay-meta").html(
-                /*
-                "<span><strong>Field:</strong> " + fieldType + "</span>" +
-                "<span><strong>FACTORY Scale Bounds:</strong> " + boundsText + "</span>" +
-                 */
-                convertedBoundsHtml
+            d3.select("#banner-overlay-meta").html( convertedBoundsHtml );
 
-            );
-            /*
-            d3.select("#banner-overlay-stops").text(
-                unitsList.length > 0
-                    ? "Units: " + (unitLabels.join(", ") || "(단위 없음)")
-                    : ""
-            );
-             */
+            // FACTORIES 각 항목에 포함된 guide 정보로 배너 가이드 세팅
+            var guideInfo = (product && product.guide) || null;
+            renderOverlayBannerGuide(guideInfo, productType);
+
             banner.classed("hidden", false);
 
-
-            var guideKey = overlayType === "off" ? "off" : productType;
-            var guideInfo = OVERLAY_PLAIN_GUIDE[guideKey] || {
-                params: [productType],
-                summary: "선택한 기상·해양 모델의 변수 분포를 색상 스케일로 나타낸 오버레이입니다."
-            };
-            var paramBadges = (guideInfo.params || [])
-                .map(function(p) { return "<span class=\"param-tag\">" + p + "</span>"; })
-                .join("");
-
-            d3.select("#banner-overlay-guide").html(
-                paramBadges + "<span>" + guideInfo.summary + "</span>"
-            );
         }
 
         // init() 내부 configuration 이벤트 리스너에 연결
@@ -1420,23 +1319,6 @@
         });
         updateNavigation(configuration.get("param"));
 
-        /*
-
-        d3.select("#particle-style-select").on("change", function() {
-            var normalizedStyle = (this.value || "trail").toLowerCase();
-            configuration.save({"particleStyle": normalizedStyle});
-        });
-
-        configuration.on("change:particleStyle", function() {
-            var field = fieldAgent.value();
-            var grids = gridAgent.value();
-            if (field && grids) {
-                stopCurrentAnimation(true);
-                animatorAgent.submit(animate, globeAgent.value(), field, grids);
-            }
-        });
-
-         */
 
 
         d3.select("#mode-select").on("change", function(event) {
@@ -1469,19 +1351,7 @@
                         date:"current"
                     };
                     configuration.save(prog);
-/*
-                    var attr = _.clone(configuration.attributes);
-                    if (attr.date === "current") {
-                        configuration.save(ocean);
-                    } else {
-                        when.all(products.productsFor(_.extend(attr, ocean))).spread(function(product) {
-                            if (product.date) {
-                                configuration.save( _.extend( ocean, µ.dateToConfig(product.date, "ocean" ) ) );
-                            }
-                        }).otherwise(report.error);
-                    }
-                    stopCurrentAnimation(true);  // cleanup particle artifacts over continents
- */
+
                 }
             } else if (selectedValue === "Diagnostic") {
                 if (configuration.get("param") !== "diag") {
@@ -1547,16 +1417,6 @@
         });
 
 
-        /*
-        // Add logic to disable buttons that are incompatible with each other.
-        configuration.on("change:overlayType", function(x, ot) {
-            d3.select("#surface-level").classed("disabled", ot === "air_density" || ot === "wind_power_density");
-        });
-        configuration.on("change:surface", function(x, s) {
-            d3.select("#overlay-air_density").classed("disabled", s === "surface");
-            d3.select("#overlay-wind_power_density").classed("disabled", s === "surface");
-        });
-         */
 
         // Add event handlers for the time navigation buttons.
         d3.select("#nav-backward-more").on("click", navigate.bind(null, -10));
@@ -1593,37 +1453,6 @@
             }
         });
 
-
-        /*
-        d3.select("#animate-select").on("change", function() {
-            var value = this.value;
-            switch (value) {
-                case "Currents":
-                    configuration.save({param: "prog", surface: "surface", level: "currents"});
-                    break;
-                case "BarotropicCurrents":
-                    configuration.save({param: "diag", surface: "surface", level: "currents"});
-                    break;
-                case "IceCurrents":
-                    configuration.save({param: "ice", surface: "surface", level: "currents"});
-                    break;
-            }
-        });
-        configuration.on("change", function() {
-            var selectNode = d3.select("#animate-select").node();
-            if (!selectNode) return;
-
-            var value = "Currents";
-
-            for (var i = 0; i < selectNode.options.length; i++) {
-                if (selectNode.options[i].value === value) {
-                    selectNode.selectedIndex = i;
-                    break;
-                }
-            }
-        });
-
-         */
 
 
         // Overlay select element event handler and configuration listener
