@@ -1046,6 +1046,221 @@
     function init() {
         report.status("Initializing...");
 
+
+        var MODE_LABELS = {
+            wind: "Atmosphere (Air)",
+            prog: "Ocean Prognostic",
+            diag: "Ocean Diagnostic",
+            ice: "Polar Glaciers",
+            flux: "Climate Flux"
+        };
+
+        function getSelectedOverlayOptionLabel(param, overlayType) {
+            var selectMap = {
+                wind: "#overlay-select",
+                prog: "#overlay-select-prog",
+                diag: "#overlay-select-diag",
+                ice: "#overlay-select-ice",
+                flux: "#overlay-select-flux"
+            };
+            var selector = selectMap[param];
+            if (!selector) return overlayType || "default";
+
+            var el = d3.select(selector).node();
+            if (!el || el.selectedIndex < 0) return overlayType || "default";
+            return el.options[el.selectedIndex].text;
+        }
+
+        var OVERLAY_PLAIN_GUIDE = {
+            off: {
+                params: ["None"],
+                summary: "컬러 오버레이를 끈 상태입니다. 기본 바람·해류·해빙 흐름 입자만 표시됩니다."
+            },
+            wind: {
+                params: ["UGRD", "VGRD"],
+                summary: "공기가 동서(U)·남북(V) 방향으로 얼마나 세게 부는지 보여줍니다. 색이 진하거나 밝을수록 강풍입니다."
+            },
+            air_temperature: {
+                params: ["TMP"],
+                summary: "선택한 고도나 지표 부근 공기의 온도입니다. 0°C(273.15 K) 기준으로 한랭·온난 기단 분포를 파악할 수 있습니다."
+            },
+            relative_humidity: {
+                params: ["RH"],
+                summary: "공기가 머금을 수 있는 수증기량 대비 실제 습도 비율(%)입니다. 높을수록 구름 생성이나 비가 올 가능성이 큽니다."
+            },
+            prog_currents: {
+                params: ["u_velocity", "v_velocity"],
+                summary: "바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다."
+            },
+            prog_sea_surface_temperature: {
+                params: ["sst"],
+                summary: "바닷물 표면 온도(SST)입니다. 따뜻한 난류와 차가운 한류의 경계, 해양 열파 등을 확인할 수 있습니다."
+            },
+            prog_sea_surface_salinity: {
+                params: ["sss"],
+                summary: "바다 표면의 염분 농도(psu)입니다. 큰 강물이 유입되는 연안은 낮고, 증발이 활발한 외양은 높게 나타납니다."
+            },
+            diag_currents: {
+                params: ["u_barotropic_velocity", "v_barotropic_velocity"],
+                summary: "수심 전체를 평균낸 순압 해류 흐름입니다. 물기둥 전체가 함께 움직이는 큰 순환 특성을 보여줍니다."
+            },
+            diag_sea_surface_elevation: {
+                params: ["ssh"],
+                summary: "기준면 대비 해수면 높이 차이(m)입니다. 해류 기울기나 수온·기압 변화에 따른 해수면 변동을 나타냅니다."
+            },
+            diag_surface_boundary_layer_thickness: {
+                params: ["surface_boundary_layer_thickness"],
+                summary: "바람과 표면 작용의 영향을 직접 받는 바닷물 층의 두께(m)입니다."
+            },
+            diag_ocean_mixed_layer_thickness: {
+                params: ["mixed_layer_thickness"],
+                summary: "수온과 밀도가 비교적 고르게 섞여 있는 해양 혼합층 깊이(m)입니다. 깊을수록 열 저장 용량이 큽니다."
+            },
+            ice_currents: {
+                params: ["ice_uvelocity", "ice_vvelocity"],
+                summary: "극지방 바다 얼음(해빙)이 바람과 해류를 타고 이동하는 속도와 방향입니다."
+            },
+            ice_temperature: {
+                params: ["ice_temperature"],
+                summary: "바다 얼음 표면의 온도입니다. 어는점(0°C)에 가까울수록 얼음이 녹기 쉬운 상태입니다."
+            },
+            ice_coverage: {
+                params: ["ice_coverage", "ICEC / siconc"],
+                summary: "해당 구역이 바다 얼음으로 덮인 비율(0~1)입니다. 1에 가까울수록 빽빽하게 얼어 있습니다."
+            },
+            ice_thickness: {
+                params: ["ice_thickness", "ICETK / sithick"],
+                summary: "바다 얼음의 두께(m)입니다. 두꺼울수록 계절 변화에도 잘 녹지 않는 다년생 얼음일 가능성이 높습니다."
+            },
+            flux_currents: {
+                params: ["UFLX", "VFLX"],
+                summary: "바람이 바다나 지표면을 밀며 전달하는 운동량 플럭스(바람 응력, N/m²)입니다. 해류를 움직이는 힘입니다."
+            },
+            flux_slhtf: {
+                params: ["LHTFL"],
+                summary: "증발과 응결 과정에서 오가는 잠열 플럭스(W/m²)입니다. 양수(+)면 증발로 열이 방출되고, 음수(-)면 응결 등 반대 방향을 뜻합니다."
+            },
+            flux_ishf: {
+                params: ["SHTFL"],
+                summary: "온도 차이에 의해 지표와 대기 사이에 직접 주고받는 현열 플럭스(W/m²)입니다."
+            },
+            flux_siconc: {
+                params: ["ICEC", "siconc"],
+                summary: "기후 플럭스(CFS) 자료 기준 해빙 면적 비율입니다. 0~1(또는 0~100%) 범위로 얼음 분포를 보여줍니다."
+            },
+            flux_sithick: {
+                params: ["ICETK", "sithick"],
+                summary: "기후 플럭스(CFS) 자료 기준 해빙 두께(m)입니다."
+            }
+        };
+
+        function updateTopOverlayBanner() {
+            var banner = d3.select("#overlay-top-banner");
+            if (banner.empty()) return;
+
+            var param = configuration.get("param") || "wind";
+            var overlayType = configuration.get("overlayType") || "default";
+            var modeText = MODE_LABELS[param] || param;
+            var selectedOptionText = getSelectedOverlayOptionLabel(param, overlayType);
+
+            if (overlayType === "off") {
+                d3.select("#banner-mode-label").text("MODE: " + modeText);
+                d3.select("#banner-overlay-title").text("Overlay: None (Off)");
+                d3.select("#banner-overlay-meta").html("<span>표시 중인 스칼라 오버레이 없음</span>");
+                d3.select("#banner-overlay-stops").text("");
+                banner.classed("hidden", false);
+                return;
+            }
+
+            // products.js 의 FACTORIES 기반으로 현재 선택에 해당하는 product 스펙 조회
+            var attr = _.clone(configuration.attributes);
+            var product = (products.factoryProductFor && products.factoryProductFor(attr)) || null;
+
+            // 만약 gridAgent에 이미 로드된 overlayGrid/primaryGrid가 있다면 실제 로드된 scale/source 보완
+            var grids = gridAgent.value();
+            var activeGrid = (grids && grids.overlayGrid) || (grids && grids.primaryGrid) || product;
+
+            var langCode = d3.select("body").attr("data-lang") || "en";
+            var descObj = (product && typeof product.description === "function")
+                ? product.description(langCode)
+                : (activeGrid && typeof activeGrid.description === "function" ? activeGrid.description(langCode) : null);
+
+            var descTitle = descObj ? (descObj.name + (descObj.qualifier || "")) : selectedOptionText;
+            var scaleObj = (product && product.scale) || (activeGrid && activeGrid.scale);
+            var unitsList = (product && product.units) || (activeGrid && activeGrid.units) || [];
+            var unitLabels = unitsList.map(function(u) { return u.label; }).filter(Boolean);
+            var primaryUnit = unitLabels.length > 0 ? unitLabels[0] : "";
+
+            var boundsText = "-";
+            if (scaleObj && Array.isArray(scaleObj.bounds) && scaleObj.bounds.length >= 2) {
+                boundsText = scaleObj.bounds[0] + " ~ " + scaleObj.bounds[1] + (primaryUnit ? " " + primaryUnit : "");
+            }
+
+            var fieldType = (product && product.field) || (activeGrid && activeGrid.field) || "-";
+            var productType = (product && product.type) || (activeGrid && activeGrid.type) || overlayType;
+
+            // units 기준 변환된 min~max도 함께 표기 (예: Kelvin -> °C / °F 병기)
+            var convertedBoundsHtml = "";
+            var convertedUnitsHtml = "";
+            if (scaleObj && Array.isArray(scaleObj.bounds) && scaleObj.bounds.length >= 2 && unitsList.length > 0) {
+                var bMin = scaleObj.bounds[0];
+                var bMax = scaleObj.bounds[1];
+                var convertedParts = unitsList.map(function(u) {
+                    if (typeof u.conversion !== "function") return null;
+                    var minVal = u.conversion(bMin);
+                    var maxVal = u.conversion(bMax);
+                    var prec = typeof u.precision === "number" ? u.precision : 1;
+                    return Number(minVal).toFixed(prec) + " ~ " + Number(maxVal).toFixed(prec) + (u.label ? " " + u.label : "");
+                }).filter(Boolean);
+
+                if (convertedParts.length > 0) {
+                    convertedBoundsHtml = "<span><strong>Scale Bounds:</strong> " + convertedParts.join(" / ") + "</span>";
+                }
+            }
+
+            if(unitsList.length > 0) {
+                convertedUnitsHtml = "<span><strong>Units: " + (unitLabels.join(", ") || "(단위 없음)") + "</span>";
+            }
+
+            d3.select("#banner-mode-label").text("MODE: " + modeText + "  |  OVERLAY: " + selectedOptionText);
+          //  d3.select("#banner-overlay-title").text(descTitle + " (" + productType + ")");
+            d3.select("#banner-overlay-meta").html(
+                /*
+                "<span><strong>Field:</strong> " + fieldType + "</span>" +
+                "<span><strong>FACTORY Scale Bounds:</strong> " + boundsText + "</span>" +
+                 */
+                convertedBoundsHtml + convertedUnitsHtml
+
+            );
+            /*
+            d3.select("#banner-overlay-stops").text(
+                unitsList.length > 0
+                    ? "Units: " + (unitLabels.join(", ") || "(단위 없음)")
+                    : ""
+            );
+             */
+            banner.classed("hidden", false);
+
+
+            var guideKey = overlayType === "off" ? "off" : productType;
+            var guideInfo = OVERLAY_PLAIN_GUIDE[guideKey] || {
+                params: [productType],
+                summary: "선택한 기상·해양 모델의 변수 분포를 색상 스케일로 나타낸 오버레이입니다."
+            };
+            var paramBadges = (guideInfo.params || [])
+                .map(function(p) { return "<span class=\"param-tag\">" + p + "</span>"; })
+                .join("");
+
+            d3.select("#banner-overlay-guide").html(
+                paramBadges + "<span>" + guideInfo.summary + "</span>"
+            );
+        }
+
+        // init() 내부 configuration 이벤트 리스너에 연결
+        configuration.on("change:param change:overlayType change:surface change:level", updateTopOverlayBanner);
+        gridAgent.on("update", updateTopOverlayBanner);
+
+
         d3.selectAll(".fill-screen").attr("width", view.width).attr("height", view.height);
         // Adjust size of the scale canvas to fill the width of the menu to the right of the label.
 
@@ -1334,8 +1549,6 @@
                 }
             }
         });
-
-
 
 
         /*

@@ -1134,10 +1134,26 @@ var products = function() {
     }
 
 
-
+/*
     return {
         overlayTypes: new Set(_.keys(FACTORIES)),
         productsFor: productsFor
+    };
+
+ */
+
+    function factoryProductFor(attributes) {
+        var list = productsFor(attributes);
+        if (!list || list.length === 0) return null;
+        // overlayType이 지정된 경우 별도 스칼라/오버레이 factory(보통 마지막 요소)를 우선 선택하고,
+        // 없으면 기본(벡터/primary) factory를 반환합니다.
+        return list[list.length - 1];
+    }
+
+    return {
+        overlayTypes: new Set(_.keys(FACTORIES)),
+        productsFor: productsFor,
+        factoryProductFor: factoryProductFor
     };
 
 }();
