@@ -416,6 +416,54 @@ var products = function() {
             }
         },
 
+        "prog_baa": {
+            matches: _.matches({param: "prog", overlayType: "prog_baa"}),
+            create: function(attr) {
+                return buildProduct({
+                    field: "scalar",
+                    type: "prog_baa",
+                    guide: {
+                        params: ["Bleaching Alert Area (7-Day Max)"],
+                        summary: "최근 7일간 산호가 겪은 최대 열 스트레스(백화 경보 등급 0~7)입니다. 높을수록 백화·폐사 위험이 큽니다."
+                    },
+                    description: localize({
+                        name: {en: "Bleaching Alert Area"},
+                        qualifier: {en: " @ " + describeSurface(attr)}
+                    }),
+                    paths: [ earthDataServiceUrl(attr, attr.overlayType)],
+                    date: gfsDate(attr),
+                    builder: function(file) {
+                        var record = file[0], data = record.data;
+
+                        return {
+                            header: record.header,
+                            interpolate: bilinearInterpolateScalar,
+                            data: function(i) {
+                                //data(i)에서 육지/마스크(null, undefined, NaN 등 유효하지 않은 값)를 null로 걸러내야 주변 유효 값과 섞여 육지 경계나 마스크 영역에 잘못된 보간 값이 생기는 것을 막을 수 있습니다.
+                                return data[i];
+                                //return µ.isValue(data[i]) ? data[i] : 0.0;
+                            }
+                        }
+                    },
+                    units: [
+                        {label: "Level", conversion: function(x) { return x; }, precision: 0}
+                    ],
+                    scale: {
+                        bounds: [0, 7],
+                        gradient: µ.segmentedColorScale([
+                            [0, [38, 125, 210]],
+                            [1, [45, 195, 215]],
+                            [2, [245, 215, 45]],
+                            [3, [250, 165, 35]],
+                            [4, [240, 105, 30]],
+                            [5, [220, 45, 50]],
+                            [6, [175, 25, 85]],
+                            [7, [105, 15, 70]]
+                        ])
+                    }
+                });
+            }
+        },
         //순압 유속 (barotropic velocity). 해수면부터 해저면까지 수심 전체에 대해 수직 평균(depth-averaged)을 취한 유속입니다.
         // 밀도 성층화에 의한 수직적인 유속 차이(경압 성분, baroclinic)를 제외한, 해수면 경사나 기압 차이에 의해 물기둥 전체가 동일하게 움직이는 흐름을 나타냅니다.
         //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)

@@ -233,6 +233,7 @@
         });
     }
 
+
     function navigate(step) {
         if (downloadsInProgress > 0) {
             log.debug("Download in progress--ignoring nav request.");
@@ -245,6 +246,30 @@
             configuration.save(µ.dateToConfig(next, param));
         }
     }
+
+
+
+/*
+    function navigate(step) {
+        if (configuration.get("param") === "prog" && configuration.get("overlayType") === "prog_baa") {
+            log.debug("Bleaching Alert Area mode--ignoring nav request.");
+            return;
+        }
+        if (downloadsInProgress > 0) {
+            log.debug("Download in progress--ignoring nav request.");
+            return;
+        }
+        var primaryGrid = gridAgent.value().primaryGrid;
+        var next = primaryGrid.navigate(step);
+        if (next) {
+            var param = configuration.get("param");
+            configuration.save(µ.dateToConfig(next, param));
+        }
+    }
+
+
+ */
+
 
     function buildRenderer(mesh, globe) {
         if (!mesh || !globe) return null;
@@ -1320,6 +1345,24 @@
         updateNavigation(configuration.get("param"));
 
 
+        var navSelectors = "#nav-backward-more, #nav-backward, #nav-now, #nav-forward, #nav-forward-more";
+
+        function updateNavAvailability() {
+            var isBaaMode = configuration.get("param") === "prog" &&
+                configuration.get("overlayType") === "prog_baa";
+
+            d3.selectAll(navSelectors)
+                .classed("disabled", isBaaMode)
+                .attr("disabled", isBaaMode ? "disabled" : null)
+                .style("pointer-events", isBaaMode ? "none" : null)
+                .style("opacity", isBaaMode ? "0.4" : null);
+        }
+
+        // param 또는 overlayType 변경 시 상태 업데이트
+        configuration.on("change:param change:overlayType", updateNavAvailability);
+        updateNavAvailability();
+
+
 
         d3.select("#mode-select").on("change", function(event) {
             // 1. 새로 선택된 값 가져오기
@@ -1513,9 +1556,12 @@
                 case "SeaSurfaceSalinity":
                     configuration.save({overlayType: "prog_sea_surface_salinity"});
                     break;
+                case "BleachingAlertArea":
+                    configuration.save({overlayType: "prog_baa", date: "current", hour: "" });
+                    break;
             }
         });
-        configuration.on("change;overlayType", function(overlayType) {
+        configuration.on("change:overlayType", function(overlayType) {
             var selectNode = d3.select("#overlay-select-prog").node();
             if (!selectNode) return;
 
@@ -1528,6 +1574,8 @@
                 value = "SeaSurfaceTemperature";
             } else if (overlayType === "prog_sea_surface_salinity") {
                 value = "SeaSurfaceSalinity";
+            } else if (overlayType === "prog_baa") {
+                value = "BleachingAlertArea";
             } else {
                 value = overlayType;
             }
@@ -1560,7 +1608,7 @@
                     break;
             }
         });
-        configuration.on("change;overlayType", function(overlayType) {
+        configuration.on("change:overlayType", function(overlayType) {
             var selectNode = d3.select("#overlay-select-diag").node();
             if (!selectNode) return;
 
@@ -1607,7 +1655,7 @@
                     break;
             }
         });
-        configuration.on("change;overlayType", function(overlayType) {
+        configuration.on("change:overlayType", function(overlayType) {
             var selectNode = d3.select("#overlay-select-ice").node();
             if (!selectNode) return;
 
@@ -1658,7 +1706,7 @@
                     break;
             }
         });
-        configuration.on("change;overlayType", function(overlayType) {
+        configuration.on("change:overlayType", function(overlayType) {
             var selectNode = d3.select("#overlay-select-flux").node();
             if (!selectNode) return;
 
