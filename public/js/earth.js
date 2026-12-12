@@ -1165,9 +1165,9 @@
 
             if (overlayType === "off") {
                 d3.select("#banner-mode-label").text("MODE: " + modeText);
-                d3.select("#banner-overlay-title").text("Overlay: None (Off)");
+               // d3.select("#banner-overlay-title").text("Overlay: None (Off)");
                 d3.select("#banner-overlay-meta").html("<span>표시 중인 스칼라 오버레이 없음</span>");
-                d3.select("#banner-overlay-stops").text("");
+             //   d3.select("#banner-overlay-stops").text("");
                 banner.classed("hidden", false);
                 return;
             }
@@ -1201,7 +1201,6 @@
 
             // units 기준 변환된 min~max도 함께 표기 (예: Kelvin -> °C / °F 병기)
             var convertedBoundsHtml = "";
-            var convertedUnitsHtml = "";
             if (scaleObj && Array.isArray(scaleObj.bounds) && scaleObj.bounds.length >= 2 && unitsList.length > 0) {
                 var bMin = scaleObj.bounds[0];
                 var bMax = scaleObj.bounds[1];
@@ -1214,13 +1213,10 @@
                 }).filter(Boolean);
 
                 if (convertedParts.length > 0) {
-                    convertedBoundsHtml = "<span><strong>Scale Bounds:</strong> " + convertedParts.join(" / ") + "</span>";
+                    convertedBoundsHtml = "<span class=\"param-tag\">Scale Bounds</span>" + "<span>" + convertedParts.join(" / ") + "</span>";
                 }
             }
 
-            if(unitsList.length > 0) {
-                convertedUnitsHtml = "<span><strong>Units: " + (unitLabels.join(", ") || "(단위 없음)") + "</span>";
-            }
 
             d3.select("#banner-mode-label").text("MODE: " + modeText + "  |  OVERLAY: " + selectedOptionText);
           //  d3.select("#banner-overlay-title").text(descTitle + " (" + productType + ")");
@@ -1229,7 +1225,7 @@
                 "<span><strong>Field:</strong> " + fieldType + "</span>" +
                 "<span><strong>FACTORY Scale Bounds:</strong> " + boundsText + "</span>" +
                  */
-                convertedBoundsHtml + convertedUnitsHtml
+                convertedBoundsHtml
 
             );
             /*

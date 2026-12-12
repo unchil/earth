@@ -428,17 +428,28 @@ a:hover {
     color: #ffffff;
     margin-bottom: 4px;
 }
+
 #overlay-top-banner .banner-meta {
+    margin-top: 6px;
+    padding-top: 6px;
+    border-top: 1px solid rgba(148, 163, 184, 0.22);
     font-size: 12px;
-    color: #cbd5e1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 10px;
+    line-height: 1.45;
+    color: #e2e8f0;
 }
-#overlay-top-banner .banner-meta span strong {
-    color: #f8fafc;
+
+#overlay-top-banner .banner-meta .param-tag {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.16);
+    color: #7dd3fc;
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 11px;
+    margin-right: 4px;
+    font-family: monospace;
 }
+
 #overlay-top-banner .banner-stops {
     margin-top: 6px;
     font-size: 11px;
