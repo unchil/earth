@@ -17,9 +17,8 @@ import xarray as xr
 import xesmf as xe
 
 import warnings
-warnings.filterwarnings("ignore", category=UserWarning)
-
-
+#warnings.filterwarnings("ignore", category=UserWarning)
+#warnings.filterwarnings("ignore", message=".*특정 문구.*", category=UserWarning)
 
 # SSL 인증서 검증 비활성화 설정
 ssl._create_default_https_context = ssl._create_unverified_context
@@ -186,13 +185,18 @@ def build_conservative_regridder(
         "lon_b": TARGET_LON_B,
     }
 
-    regridder = xe.Regridder(
-        ds_in=ds_in,
-        ds_out=ds_out,
-        method="conservative",
-        reuse_weights=reuse,
-        filename=weights_file_path,
-    )
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=UserWarning)
+
+        regridder = xe.Regridder(
+            ds_in=ds_in,
+            ds_out=ds_out,
+            method="conservative",
+            reuse_weights=reuse,
+            filename=weights_file_path,
+        )
+
 
     return regridder
 
@@ -214,6 +218,7 @@ def interpolate_variable_xesmf(
         dims=["lat", "lon"],
         coords={"lat": lat, "lon": lon},
     )
+
     regridded_da = regridder(da_in)
     grid = np.asarray(regridded_da.values, dtype=np.float64)
 
@@ -404,11 +409,16 @@ def decode_cfs_flux(use_db: str) -> None:
                 for output_type, output_specs in grouped_specs.items():
                     payload: List[Dict] = []
                     for spec in output_specs:
-                        data = interpolate_variable_xesmf(
-                            da=ds[spec["name"]],
-                            regridder=regridder,
-                            round_digits=2,
-                        )
+
+                        with warnings.catch_warnings():
+                            warnings.simplefilter("ignore", category=UserWarning)
+
+                            data = interpolate_variable_xesmf(
+                                da=ds[spec["name"]],
+                                regridder=regridder,
+                                round_digits=2,
+                            )
+
                         header = build_cfs_header(
                             spec=spec,
                             ref_time=ref_time,
