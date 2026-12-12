@@ -21,21 +21,22 @@ export MKL_NUM_THREADS=1
 
 cd "${BIN_DIR}"
 
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] crw_baa7Dmax_collector.py 시작 (python=${PYTHON_BIN})"
+"${PYTHON_BIN}" "${BIN_DIR}/crw_baa7Dmax_collector.py"
+
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 시작 (python=${PYTHON_BIN})"
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsCollector.py"
-echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 정상 종료 -> 병렬 디코딩/변환 시작"
 
+echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 정상 종료 -> 병렬 디코딩/변환 시작"
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsDiagToGribJson.py" &
 PID_DIAG=$!
-
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsProgToGribJson.py" &
 PID_PROG=$!
-
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsIceToGribJson.py" &
 PID_ICE=$!
 
 EXIT_CODE=0
-for pid in "${PID_DIAG}" "${PID_PROG}" "${PID_ICE}"; do
+for pid in "${PID_DIAG}" "${PID_PROG}" "${PID_ICE}" ; do
     if ! wait "${pid}"; then
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] 경고: PID ${pid} 작업이 비정상 종료되었습니다."
         EXIT_CODE=1
