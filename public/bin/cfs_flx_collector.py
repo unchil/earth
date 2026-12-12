@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from datetime import UTC
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 import argparse
@@ -115,7 +116,7 @@ def resolve_latest_date_and_cycle(max_retry: int) -> Tuple[str, str, str]:
         latest_dir = match_dir.group(1)
         date_str = latest_dir.split(".")[1]
     else:
-        date_str = datetime.utcnow().strftime("%Y%m%d")
+        date_str = datetime.now(UTC).strftime("%Y%m%d")
         latest_dir = f"cfs.{date_str}"
         print("경고: 최신 날짜 디렉터리를 페이지에서 찾지 못해 UTC 오늘 날짜로 시작합니다.")
 
