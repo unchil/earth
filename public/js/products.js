@@ -415,7 +415,17 @@ var products = function() {
                 });
             }
         },
-
+/*
+단계	등급명	산호에게 일어나는 일
+0	스트레스 없음 (No Stress)	평온한 상태입니다.
+1	백화 주시 (Watch)	수온이 평소보다 살짝 높아지기 시작했습니다.
+2	백화 주의 (Warning)	열 스트레스가 쌓여 백화가 시작될 수 있습니다.
+3	경보 1단계 (Alert Level 1)	산호초 전반에 걸쳐 백화 현상이 나타날 가능성이 큽니다.
+4	경보 2단계 (Alert Level 2)	열에 약한 산호들이 죽기 시작합니다.
+5	경보 3단계 (Alert Level 3)	여러 종의 산호가 집단으로 폐사할 위험이 큽니다.
+6	경보 4단계 (Alert Level 4)	50% 이상의 산호가 죽는 심각한 피해가 예상됩니다.
+7	경보 5단계 (Alert Level 5)	80% 이상의 산호가 폐사하는 재앙적 수준입니다.
+ */
         "prog_baa": {
             matches: _.matches({param: "prog", overlayType: "prog_baa"}),
             create: function(attr) {
