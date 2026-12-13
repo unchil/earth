@@ -215,6 +215,8 @@
     // Some hacky stuff to ensure only one download can be in progress at a time.
     var downloadsInProgress = 0;
 
+
+
     function buildGrids() {
         report.status("Downloading...");
 
@@ -1108,14 +1110,16 @@
 
             // products.js 의 FACTORIES 기반으로 현재 선택에 해당하는 product 스펙 조회
             var attr = _.clone(configuration.attributes);
-            var product = (products.factoryProductFor && products.factoryProductFor(attr)) || null;
+            // 만약 gridAgent에 이미 로드된 overlayGrid/primaryGrid가 있다면 실제 로드된 scale/source 보완
+            var grids = gridAgent.value();
+            var activeGrid = (grids && grids.overlayGrid) || (grids && grids.primaryGrid) ;
 
             if (overlayType === "off") {
                 d3.select("#banner-mode-label").text("MODE: " + modeText + "  |  OVERLAY: " + selectedOptionText);
                 d3.select("#banner-overlay-meta").html("<span>표시 중인 스칼라 오버레이 없음</span>");
 
                 renderOverlayBannerGuide(
-                    (product && product.guide) || null,
+                    (activeGrid && activeGrid.guide) || null,
                     "off"
                 );
                 banner.classed("hidden", false);
@@ -1123,18 +1127,16 @@
             }
 
 
-            // 만약 gridAgent에 이미 로드된 overlayGrid/primaryGrid가 있다면 실제 로드된 scale/source 보완
-            var grids = gridAgent.value();
-            var activeGrid = (grids && grids.overlayGrid) || (grids && grids.primaryGrid) || product;
-
             var langCode = d3.select("body").attr("data-lang") || "en";
-            var descObj = (product && typeof product.description === "function")
-                ? product.description(langCode)
+
+            var descObj = (activeGrid && typeof activeGrid.description === "function")
+                ? activeGrid.description(langCode)
                 : (activeGrid && typeof activeGrid.description === "function" ? activeGrid.description(langCode) : null);
 
+
             var descTitle = descObj ? (descObj.name + (descObj.qualifier || "")) : selectedOptionText;
-            var scaleObj = (product && product.scale) || (activeGrid && activeGrid.scale);
-            var unitsList = (product && product.units) || (activeGrid && activeGrid.units) || [];
+            var scaleObj =  activeGrid && activeGrid.scale;
+            var unitsList = (activeGrid && activeGrid.units) || [];
             var unitLabels = unitsList.map(function(u) { return u.label; }).filter(Boolean);
             var primaryUnit = unitLabels.length > 0 ? unitLabels[0] : "";
 
@@ -1143,8 +1145,8 @@
                 boundsText = scaleObj.bounds[0] + " ~ " + scaleObj.bounds[1] + (primaryUnit ? " " + primaryUnit : "");
             }
 
-            var fieldType = (product && product.field) || (activeGrid && activeGrid.field) || "-";
-            var productType = (product && product.type) || (activeGrid && activeGrid.type) || overlayType;
+            var fieldType = (activeGrid && activeGrid.field) || "-";
+            var productType = (activeGrid && activeGrid.type) || overlayType;
 
             // units 기준 변환된 min~max도 함께 표기 (예: Kelvin -> °C / °F 병기)
             var convertedBoundsHtml = "";
@@ -1169,7 +1171,7 @@
             d3.select("#banner-overlay-meta").html( convertedBoundsHtml );
 
             // FACTORIES 각 항목에 포함된 guide 정보로 배너 가이드 세팅
-            var guideInfo = (product && product.guide) || null;
+            var guideInfo = (activeGrid && activeGrid.guide) || null;
             renderOverlayBannerGuide(guideInfo, productType);
 
             banner.classed("hidden", false);
