@@ -474,7 +474,7 @@ def decode_cfs_flux(use_db: str) -> None:
 
 
         if db_insert_ok and use_db == "Y":
-            time_str = meta["valid_dt"]
+            time_str = meta["valid_dt"].strftime("%Y%m%d%H")
             conn.cursor().execute(
                 "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix AND forecast_time < :forecast_time",
                 {"mode": MODE, "type_prefix": f"{MODE}%", "forecast_time": time_str},
