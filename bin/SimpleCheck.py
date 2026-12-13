@@ -2,6 +2,7 @@ import numpy as np
 import geopandas as gpd
 import shapely
 from shapely.geometry import Point, Polygon, MultiPolygon, box
+from typing import List, Tuple
 
 DATA_DIR = "/Library/WebServer/Documents/data/earth_topo"
 TOPO_PATH = f"{DATA_DIR}/countries-50m.json"
