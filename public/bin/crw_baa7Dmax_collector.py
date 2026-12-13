@@ -602,7 +602,7 @@ def main() -> None:
     parser.add_argument("--lat-max", type=float, default=89.975, help="최대 위도 (기본값: 89.975)")
     parser.add_argument("--lon-min", type=float, default=-179.975, help="최소 경도 (기본값: -179.975)")
     parser.add_argument("--lon-max", type=float, default=179.975, help="최대 경도 (기본값: 179.975)")
-    parser.add_argument("--stride", type=int, default=5, help="공간 격자 stride (기본값: 5)")
+    parser.add_argument("--stride", type=int, default=1, help="공간 격자 stride (기본값: 1)")
     parser.add_argument("--topo_path", type=str, default=DEFAULT_TOPO_PATH, help="TopoJSON 육지 폴리곤 경로")
     parser.add_argument("--mask_path", type=str, default=DEFAULT_MASK_PATH, help="해양 마스크(.npy) 캐시 경로")
     parser.add_argument(
