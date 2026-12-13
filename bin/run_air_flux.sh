@@ -1,7 +1,7 @@
 #!/bin/zsh
 set -euo pipefail
 
-BIN_DIR="/Users/unchil/AndroidStudioProjects/earth/public/bin"
+BIN_DIR="/Users/unchil/AndroidStudioProjects/earth/bin"
 CONDA_ENV_BIN="/Users/unchil/miniconda3/envs/ocean_env/bin"
 PYTHON_BIN="${CONDA_ENV_BIN}/python"
 
