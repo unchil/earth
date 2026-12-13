@@ -22,13 +22,13 @@ The **"Surface"** layer represents conditions at ground or water level. Overlays
 ### Data Sources
 Operational model outputs are sourced from **[NOAA NCEP NOMADS](https://nomads.ncep.noaa.gov/)** (National Operational Model Archive and Distribution System). Directories are organized by forecast cycle date (`YYYYMMDD`) and run hour.
 
-| Source | Endpoint / Directory                                       | Description |
-|:---|:-----------------------------------------------------------|:---|
-| **NOMADS** | https://nomads.ncep.noaa.gov/                              | NOAA/NCEP operational forecast server (HTTP/HTTPS, GRIB filter, OPeNDAP) |
-| **GFS (prod)** | https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/   | Global Forecast System GRIB2 atmospheric products (`gfs.YYYYMMDD/CC/atmos/`, 00/06/12/18Z cycles) |
-| **RTOFS (prod)** | https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/ | Global Real-Time Ocean Forecast System NetCDF products (`rtofs.YYYYMMDD/`, prognostic / diagnostic / ice) |
-| **CFS (flx)** | https://nomads.ncep.noaa.gov/cgi-bin/filter_cfs_flx.pl     | Climate Forecast System GRIB2 surface flux products (`cfs.YYYYMMDD/CC/6hrly_grib_01/`) |
-| **NOAA CRW** | https://upwell.pfeg.noaa.gov/erddap/griddap                | NOAA Coral Reef Watch ERDDAP server (`CRW_BAA_7D_MAX` 5km 7-day max bleaching alert area products) |
+| Source           | Endpoint / Directory                                       | Description |
+|:-----------------|:--------------------------------------------------------|:-------------------------------------------------------|
+| **NOMADS**       |https://nomads.ncep.noaa.gov/| NOAA/NCEP operational forecast server (HTTP/HTTPS, GRIB filter, OPeNDAP) |
+| **GFS (prod)**   |https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/| Global Forecast System GRIB2 atmospheric products (`gfs.YYYYMMDD/CC/atmos/`, 00/06/12/18Z cycles) |
+| **RTOFS (prod)** |https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/| Global Real-Time Ocean Forecast System NetCDF products (`rtofs.YYYYMMDD/`, prognostic / diagnostic / ice) |
+| **CFS (flx)**    |https://nomads.ncep.noaa.gov/cgi-bin/filter_cfs_flx.pl| Climate Forecast System GRIB2 surface flux products (`cfs.YYYYMMDD/CC/6hrly_grib_01/`) |
+| **NOAA CRW**     |https://upwell.pfeg.noaa.gov/erddap/griddap<br/>https://coralreefwatch.noaa.gov/product/5km/| NOAA Coral Reef Watch ERDDAP server (`CRW_BAA_7D_MAX` 5km 7-day max bleaching alert area products) |
 
 
 ---
