@@ -23,7 +23,7 @@ The **"Surface"** layer represents conditions at ground or water level. Overlays
 Operational model outputs are sourced from **[NOAA NCEP NOMADS](https://nomads.ncep.noaa.gov/)** (National Operational Model Archive and Distribution System). Directories are organized by forecast cycle date (`YYYYMMDD`) and run hour.
 
 | Source           | Endpoint / Directory                                       | Description |
-|:-----------------|:--------------------------------------------------------|:-------------------------------------------------------|
+|:-----------------|:-----------------------------------------------|:-------------------------------------------------------|
 | **NOMADS**       |https://nomads.ncep.noaa.gov/| NOAA/NCEP operational forecast server (HTTP/HTTPS, GRIB filter, OPeNDAP) |
 | **GFS (prod)**   |https://nomads.ncep.noaa.gov/pub/data/nccf/com/gfs/prod/| Global Forecast System GRIB2 atmospheric products (`gfs.YYYYMMDD/CC/atmos/`, 00/06/12/18Z cycles) |
 | **RTOFS (prod)** |https://nomads.ncep.noaa.gov/pub/data/nccf/com/rtofs/prod/| Global Real-Time Ocean Forecast System NetCDF products (`rtofs.YYYYMMDD/`, prognostic / diagnostic / ice) |
