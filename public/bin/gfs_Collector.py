@@ -216,11 +216,14 @@ def main():
             print(f"정보: {DIR_DOWNLOAD} 에 디코딩할 GRIB2 파일이 없습니다. 종료합니다.")
             sys.exit(0)
 
+        conn = None
+        cursor = None
         if args.useDb == "Y":
             conn = sqlite3.connect('/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite')
             cursor = conn.cursor()
             cursor.execute("DELETE FROM Earth_Current_Tbl WHERE mode = 'air'")
             conn.commit()
+
 
         batch_data = []
         current_data = []

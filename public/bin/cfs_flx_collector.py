@@ -340,8 +340,7 @@ def decode_cfs_flux(use_db: str) -> None:
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(DB_PATH))
         cursor = conn.cursor()
-        cursor.execute("DELETE FROM Earth_Current_Tbl WHERE mode = ?", (MODE,))
-        conn.commit()
+
 
     regridder: Optional[xe.Regridder] = None
     total_batch_rows = 0
@@ -467,19 +466,21 @@ def decode_cfs_flux(use_db: str) -> None:
                     f">> {src_file.name}: valid_time={valid_time}, time_delta={time_delta}h "
                     f"({len(file_records)}개 레코드 Insert 완료)"
                 )
-            else:
-                print(
-                    f">> {src_file.name}: valid_time={valid_time}, time_delta={time_delta}h "
-                    f"({len(file_records)}개 레코드 디코딩 완료)"
-                )
-                db_insert_ok = True
 
         except Exception as e:
             if conn:
                 conn.rollback()
             print(f"데이터 디코딩/Insert 중 오류 발생 ({src_file.name}): {e}")
 
+
         if db_insert_ok and use_db == "Y":
+            time_str = meta["valid_dt"]
+            conn.cursor().execute(
+                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix AND forecast_time < :forecast_time",
+                {"mode": MODE, "type_prefix": f"{MODE}%", "forecast_time": time_str},
+            )
+            conn.commit()
+
             try:
                 src_file.unlink()
                 deleted_count += 1

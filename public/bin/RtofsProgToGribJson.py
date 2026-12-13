@@ -724,8 +724,8 @@ def main() -> None:
         if insert_payload(conn):
             time_str = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
             conn.cursor().execute(
-                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND forecast_time < :forecast_time",
-                {"mode": MODE, "forecast_time": time_str},
+                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type <> :type AND forecast_time < :forecast_time",
+                {"mode": MODE, "type": f"{MODE}_baa", "forecast_time": time_str},
             )
             conn.commit()
             cleanup_downloaded_files(args.download_dir, MODE)

@@ -486,11 +486,7 @@ def decode_and_insert_baa(
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(DB_PATH))
         cursor = conn.cursor()
-        cursor.execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = ? AND type = ?",
-            (MODE, DATA_TYPE),
-        )
-        conn.commit()
+
 
     total_batch_rows = 0
     total_current_rows = 0
@@ -563,17 +559,21 @@ def decode_and_insert_baa(
                     f">> {src_file.name}: valid_time={valid_time}, mode={MODE}, "
                     f"type={DATA_TYPE} DB Insert 완료"
                 )
-            else:
-                db_insert_ok = True
-                print(
-                    f">> {src_file.name}: valid_time={valid_time}, mode={MODE}, "
-                    f"type={DATA_TYPE} 디코딩 완료 (useDb=N)"
-                )
+
 
         except Exception as e:
             if conn:
                 conn.rollback()
             print(f"데이터 디코딩/Insert 중 오류 발생 ({src_file.name}): {e}")
+
+
+        if db_insert_ok and use_db == "Y":
+            time_str = valid_time
+            conn.cursor().execute(
+                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type = :type AND forecast_time < :forecast_time",
+                {"mode": MODE, "type": DATA_TYPE, "forecast_time": time_str},
+            )
+            conn.commit()
 
         if db_insert_ok and use_db == "Y" and delete_after_insert:
             try:
