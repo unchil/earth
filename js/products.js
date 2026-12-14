@@ -111,11 +111,10 @@ var products = function() {
         }
     }
 
-    // wind 를 제외한 다른 overlayType 은 default 인  AC를 (matches: _.matches({param: "wind"}),)호출한후 호출한다.
+
     // 그래서 earthDataServiceUrl 호출시 반드시 overlayType 을 넘겨야 한다.
     var FACTORIES = {
         "air_currents": {
-            matches: _.matches({param: "air"}),
             create: function(attr) {
                 return buildProduct({
                     field: "vector",
@@ -177,7 +176,6 @@ var products = function() {
             }
         } ,
         "air_temperature": {
-            matches: _.matches({param: "air", overlayType: "air_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -227,7 +225,6 @@ var products = function() {
             }
         },
         "relative_humidity": {
-            matches: _.matches({param: "air", overlayType: "relative_humidity"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -273,7 +270,6 @@ var products = function() {
         },
 
         "prog_currents": {
-            matches: _.matches({param: "prog"}),
             create: function(attr) {
                 return buildProduct({
                     date: gfsDate(attr),
@@ -324,7 +320,6 @@ var products = function() {
             }
         },
         "prog_sea_surface_temperature": {
-            matches: _.matches({param: "prog", overlayType: "prog_sea_surface_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -371,7 +366,6 @@ var products = function() {
             }
         },
         "prog_sea_surface_salinity": {
-            matches: _.matches({param: "prog", overlayType: "prog_sea_surface_salinity"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -427,7 +421,6 @@ var products = function() {
         7	경보 5단계 (Alert Level 5)	80% 이상의 산호가 폐사하는 재앙적 수준입니다.
          */
         "prog_baa": {
-            matches: _.matches({param: "prog", overlayType: "prog_baa"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -479,7 +472,6 @@ var products = function() {
         //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)
         //(단일 성분 스칼라 오버레이로 별도 노출할 경우 bounds: [-1.5, 1.5]로 두고 0을 중립색으로 잡는 대칭 스케일을 권장합니다.)
         "diag_currents": {
-            matches: _.matches({param: "diag"}),
             create: function(attr) {
                 return buildProduct({
                     date: gfsDate(attr),
@@ -530,7 +522,6 @@ var products = function() {
         },
         //ssh (해수면 고도 / Sea Surface Height, 단위: m)
         "diag_sea_surface_elevation": {
-            matches: _.matches({param: "diag", overlayType: "diag_sea_surface_elevation"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -576,7 +567,6 @@ var products = function() {
         },
         //surface_boundary_layer_thickness (표면 경계층 두께, 단위: m)
         "diag_surface_boundary_layer_thickness": {
-            matches: _.matches({param: "diag", overlayType: "diag_surface_boundary_layer_thickness"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -621,7 +611,6 @@ var products = function() {
         },
         //mixed_layer_thickness (혼합층 두께 / MLD, 단위: m)
         "diag_ocean_mixed_layer_thickness": {
-            matches: _.matches({param: "diag", overlayType: "diag_ocean_mixed_layer_thickness"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -666,7 +655,6 @@ var products = function() {
         },
 
         "ice_currents": {
-            matches: _.matches({param: "ice"}),
             create: function(attr) {
                 return buildProduct({
                     date: gfsDate(attr),
@@ -716,7 +704,6 @@ var products = function() {
             }
         },
         "ice_temperature": {
-            matches: _.matches({param: "ice", overlayType: "ice_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -763,7 +750,6 @@ var products = function() {
             }
         },
         "ice_coverage": {
-            matches: _.matches({param: "ice", overlayType: "ice_coverage"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -805,7 +791,6 @@ var products = function() {
             }
         },
         "ice_thickness": {
-            matches: _.matches({param: "ice", overlayType: "ice_thickness"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -851,7 +836,6 @@ var products = function() {
 
         // UFLX + VFLX 결합 벡터 (Momentum Flux / Wind Stress, 단위: N/m^2)
         "flux_currents": {
-            matches: _.matches({param: "flux"}),
             create: function(attr) {
                 return buildProduct({
                     field: "vector",
@@ -900,7 +884,6 @@ var products = function() {
 
         // LHTFL 스칼라 (Latent Heat Net Flux, 단위: W/m^2)
         "flux_slhtf": {
-            matches: _.matches({param: "flux", overlayType: "flux_slhtf"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -947,7 +930,6 @@ var products = function() {
 
         // SHTFL 스칼라 (Sensible Heat Net Flux, 단위: W/m^2)
         "flux_ishf": {
-            matches: _.matches({param: "flux", overlayType: "flux_ishf"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -994,7 +976,6 @@ var products = function() {
 
         // ICEC 스칼라 (Ice Cover / Sea Ice Concentration, cfgrib shortName: siconc, 단위: 0~1 비율)
         "flux_siconc": {
-            matches: _.matches({param: "flux", overlayType: "flux_siconc"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -1039,7 +1020,6 @@ var products = function() {
 
         // ICETK 스칼라 (Ice Thickness, cfgrib shortName: sithick, 단위: m / 작을수록 청색 → 두꺼울수록 흰색)
         "flux_sithick": {
-            matches: _.matches({param: "flux", overlayType: "flux_sithick"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -1083,8 +1063,6 @@ var products = function() {
         },
 
         "off": {
-            matches: _.matches({overlayType: "off"}),
-
             create: function() {
                 return null;
             }
@@ -1192,20 +1170,21 @@ var products = function() {
 
 
     function productsFor(attributes) {
-        var attr = _.clone(attributes)
         var results = [];
+        var isVector = attributes.overlayType.includes("_currents");
 
-        _.values(FACTORIES).forEach(function(factory) {
-            if (factory.matches(attr)) {
-                results.push(factory.create(attr));
-            }
-        });
+        if (isVector) {
+            results.push(FACTORIES[attributes.overlayType].create(attributes));
+        }else{
+            var vector_key = attributes.param + "_currents";
+            results.push(FACTORIES[vector_key].create(attributes));
+            results.push(FACTORIES[attributes.overlayType].create(attributes));
+        }
         return results.filter(µ.isValue);
     }
 
 
     return {
-        overlayTypes: new Set(_.keys(FACTORIES)),
         productsFor: productsFor,
     };
 

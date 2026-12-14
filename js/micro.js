@@ -682,10 +682,9 @@ var µ = function() {
      *
      * @returns {Configuration} Model to represent the hash fragment, using the specified set of allowed projections.
      */
-    function buildConfiguration(projectionNames, overlayTypes) {
+    function buildConfiguration(projectionNames) {
         var result = new Configuration();
         result._projectionNames = projectionNames;
-        result._overlayTypes = overlayTypes;
         return result;
     }
 

@@ -74,8 +74,7 @@
         return µ.newAgent().on({"reject": report.error, "fail": report.error});
     }
 
-    var configuration =
-        µ.buildConfiguration(globes, products.overlayTypes);  // holds the page's current configuration settings
+    var configuration = µ.buildConfiguration(globes);
     var inputController = buildInputController();             // interprets drag/zoom operations
     var meshAgent = newAgent();      // map data for the earth
     var globeAgent = newAgent();     // the model of the globe
