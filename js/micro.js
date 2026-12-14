@@ -9,9 +9,17 @@
 var µ = function() {
     "use strict";
 
+    var DEFAULT_OVERLAYS = {
+        "air": "air_currents",
+        "prog": "prog_currents" ,
+        "diag": "diag_currents" ,
+        "ice": "ice_currents" ,
+        "flux": "flux_currents" ,
+    };
+
     var τ = 2 * Math.PI;
     var H = 0.0000360;  // 0.0000360°φ ~= 4m
-    var DEFAULT_CONFIG = "current/wind/surface/level/orthographic";
+    var DEFAULT_CONFIG = "current/air/surface/level/orthographic";
     //var TOPOLOGY = isMobile() ? "/data/earth-topo-mobile.json?v2" : "/data/earth-topo.json?v3";
     var TOPOLOGY = "http://192.168.55.6:7788/earth/topo?name=earth-topo";
     /**
@@ -591,7 +599,7 @@ var µ = function() {
                 projection: "orthographic",
                 orientation: "",
                 topology: TOPOLOGY,
-                overlayType: "default",
+                overlayType: DEFAULT_OVERLAYS[tokens[6]],
                 showGridPoints: false
             };
             coalesce(tokens[9], "").split("/").forEach(function(segment) {
@@ -602,7 +610,7 @@ var µ = function() {
                     }
                 }
                 else if ((option = /^overlay=(\w+)$/.exec(segment))) {
-                    if (overlayTypes.has(option[1]) || option[1] === "default") {
+                    if (overlayTypes.has(option[1]) || option[1] ===  DEFAULT_OVERLAYS[tokens[6]]) {
                         result.overlayType = option[1];
                     }
                 }
@@ -633,7 +641,7 @@ var µ = function() {
             var attr = this.attributes;
             var dir = attr.date === "current" ? "current" : attr.date + "/" + attr.hour + "Z";
             var proj = [attr.projection, attr.orientation].filter(isTruthy).join("=");
-            var ol = !isValue(attr.overlayType) || attr.overlayType === "default" ? "" : "overlay=" + attr.overlayType;
+            var ol = !isValue(attr.overlayType) || attr.overlayType ===  DEFAULT_OVERLAYS[tattr.param] ? "" : "overlay=" + attr.overlayType;
             var grid = attr.showGridPoints ? "grid=on" : "";
             return [dir, attr.param, attr.surface, attr.level, ol, proj, grid].filter(isTruthy).join("/");
         },

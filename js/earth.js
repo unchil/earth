@@ -23,9 +23,23 @@
     var REMAINING = "▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫▫";   // glyphs for remaining progress bar
     var COMPLETED = "▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪▪";   // glyphs for completed progress bar
 
+
+    /**
+     * 각 param(mode)에 따른 기본 overlayType을 매핑
+     * 기존 "default"를 대신하여 FACTORIES의 Key값을 할당함
+     */
+    var DEFAULT_OVERLAYS = {
+        "air": "air_currents",
+        "prog": "prog_currents" ,
+        "diag": "diag_currents" ,
+        "ice": "ice_currents" ,
+        "flux": "flux_currents" ,
+    };
+
+
+
     var view = µ.view();
     var log = µ.log();
-
 
     var report = function() {
         var s = d3.select("#status"), p = d3.select("#progress"), total = REMAINING.length;
@@ -203,7 +217,6 @@
         });
     }
 
-
     function buildGlobe(projectionName) {
         var builder = globes.get(projectionName);
         if (!builder) {
@@ -215,27 +228,23 @@
     // Some hacky stuff to ensure only one download can be in progress at a time.
     var downloadsInProgress = 0;
 
-
-
     function buildGrids() {
-        report.status("Downloading...");
-
         // UNDONE: upon failure to load a product, the unloaded product should still be stored in the agent.
         //         this allows us to use the product for navigation and other state.
+        report.status("Downloading...");
         var cancel = this.cancel;
         downloadsInProgress++;
         var loaded = when.map(products.productsFor(configuration.attributes), function(product) {
             return product.load(cancel);
         });
-        return when.all(loaded).then(function(products) {
 
+        return when.all(loaded).then(function(products) {
             return {primaryGrid: products[0], overlayGrid: products[1] || products[0]};
         }).ensure(function() {
             downloadsInProgress--;
         });
     }
 
-
     function navigate(step) {
         if (downloadsInProgress > 0) {
             log.debug("Download in progress--ignoring nav request.");
@@ -248,29 +257,6 @@
             configuration.save(µ.dateToConfig(next, param));
         }
     }
-
-
-
-/*
-    function navigate(step) {
-        if (configuration.get("param") === "prog" && configuration.get("overlayType") === "prog_baa") {
-            log.debug("Bleaching Alert Area mode--ignoring nav request.");
-            return;
-        }
-        if (downloadsInProgress > 0) {
-            log.debug("Download in progress--ignoring nav request.");
-            return;
-        }
-        var primaryGrid = gridAgent.value().primaryGrid;
-        var next = primaryGrid.navigate(step);
-        if (next) {
-            var param = configuration.get("param");
-            configuration.save(µ.dateToConfig(next, param));
-        }
-    }
-
-
- */
 
 
     function buildRenderer(mesh, globe) {
@@ -438,8 +424,6 @@
         return field;
     }
 
-
-
     function distort(projection, λ, φ, x, y, scale, wind) {
         var u = wind[0] * scale;
         var v = wind[1] * scale;
@@ -548,8 +532,6 @@
 
         return d.promise;
     }
-
-
 
     /**
      * 벡터 필드 파티클 애니메이션 (스타일 선택 지원)
@@ -792,9 +774,6 @@
         })();
     }
 
-
-
-
     function drawGridPoints(ctx, grid, globe) {
         if (!grid || !globe || !configuration.get("showGridPoints")) return;
 
@@ -834,7 +813,7 @@
             overlayGrid !== grids.primaryGrid &&
             overlayType &&
             overlayType !== "off" &&
-            overlayType !== "default";
+            overlayType !== DEFAULT_OVERLAYS[field.param];
 
         var scaleGrid = hasDistinctOverlay ? overlayGrid : grids.primaryGrid;
 
@@ -902,7 +881,6 @@
             });
         }
     }
-
 
     function validityDate(grids) {
         var THREE_HOURS = 3 * HOUR;
@@ -1059,7 +1037,7 @@
 
 
         var MODE_LABELS = {
-            wind: "Atmosphere (Air)",
+            air: "Atmosphere (Air)",
             prog: "Ocean Prognostic",
             diag: "Ocean Diagnostic",
             ice: "Polar Glaciers",
@@ -1068,24 +1046,24 @@
 
         function getSelectedOverlayOptionLabel(param, overlayType) {
             var selectMap = {
-                wind: "#overlay-select",
+                air: "#overlay-select_air",
                 prog: "#overlay-select-prog",
                 diag: "#overlay-select-diag",
                 ice: "#overlay-select-ice",
                 flux: "#overlay-select-flux"
             };
             var selector = selectMap[param];
-            if (!selector) return overlayType || "default";
+            if (!selector) return overlayType || DEFAULT_OVERLAYS[param];
 
             var el = d3.select(selector).node();
-            if (!el || el.selectedIndex < 0) return overlayType || "default";
+            if (!el || el.selectedIndex < 0) return overlayType || DEFAULT_OVERLAYS[param];
             return el.options[el.selectedIndex].text;
         }
 
 
         function renderOverlayBannerGuide(guideInfo, fallbackType) {
             var resolved = guideInfo || {
-                params: [fallbackType || "default"],
+                params: [fallbackType || DEFAULT_OVERLAYS["air"]],
                 summary: "선택한 기상·해양 모델의 변수 분포를 색상 스케일로 나타낸 오버레이입니다."
             };
             var paramBadges = (resolved.params || [])
@@ -1102,8 +1080,8 @@
             var banner = d3.select("#overlay-top-banner");
             if (banner.empty()) return;
 
-            var param = configuration.get("param") || "wind";
-            var overlayType = configuration.get("overlayType") || "default";
+            var param = configuration.get("param") || "air";
+            var overlayType = configuration.get("overlayType") || DEFAULT_OVERLAYS[param];
             var modeText = MODE_LABELS[param] || param;
             var selectedOptionText = getSelectedOverlayOptionLabel(param, overlayType);
 
@@ -1186,7 +1164,7 @@
         d3.selectAll(".fill-screen").attr("width", view.width).attr("height", view.height);
         // Adjust size of the scale canvas to fill the width of the menu to the right of the label.
 
-       // var label = d3.select("#scale-label").node();
+        // var label = d3.select("#scale-label").node();
         d3.select("#scale")
             //.attr("width", (d3.select("#menu").node().offsetWidth - label.offsetWidth) * 0.97)
             //.attr("height", label.offsetHeight / 2);
@@ -1239,7 +1217,7 @@
             }
 
             // Build a new grid if the new overlay type is different from the current one.
-            var overlayType = configuration.get("overlayType") || "default";
+            var overlayType = configuration.get("overlayType") || DEFAULT_OVERLAYS[ configuration.get("param")];
             if (_.indexOf(changed, "overlayType") >= 0 && overlayType !== "off") {
                 var grids = (gridAgent.value() || {});
                 var primary = grids.primaryGrid;
@@ -1248,7 +1226,7 @@
                     // Do a rebuild if we have no overlay grid.
                     rebuildRequired = true;
                 }
-                else if (overlay.type !== overlayType && !(overlayType === "default" && primary === overlay)) {
+                else if (overlay.type !== overlayType && !(overlayType === DEFAULT_OVERLAYS[ configuration.get("param")] && primary === overlay)) {
                     // Do a rebuild if the types are different.
                     rebuildRequired = true;
                 }
@@ -1335,7 +1313,7 @@
         configuration.on("change:param", function(context, mode) {
             d3.selectAll(".prog-mode").classed("invisible", mode !== "prog");
             d3.selectAll(".diag-mode").classed("invisible", mode !== "diag");
-            d3.selectAll(".wind-mode").classed("invisible", mode !== "wind");
+            d3.selectAll(".air-mode").classed("invisible", mode !== "air");
             d3.selectAll(".ice-mode").classed("invisible", mode !== "ice");
             d3.selectAll(".flux-mode").classed("invisible", mode !== "flux");
 
@@ -1374,38 +1352,38 @@
 
             // 2. 값에 따른 시각화 업데이트 로직 수행
             if (selectedValue === "Air") {
-                if (configuration.get("param") !== "wind") {
+                if (configuration.get("param") !== "air") {
                     stopCurrentAnimation(true);
-                    var wind = {
-                        param: "wind",
+                    var air = {
+                        param: "air",
                         surface: "surface",
                         level: "level",
-                        overlayType: "default",
+                        overlayType: DEFAULT_OVERLAYS["air"],
                         date:"current"
                     }
-                    configuration.save(wind);
+                    configuration.save(air);
                 }
-            } else if (selectedValue === "Prognostic") {
+            } else if (selectedValue === "Prog") {
                 if (configuration.get("param") !== "prog") {
                     stopCurrentAnimation(true);
                     var prog = {
                         param: "prog",
                         surface: "surface",
                         level: "currents",
-                        overlayType: "default",
+                        overlayType: DEFAULT_OVERLAYS["prog"],
                         date:"current"
                     };
                     configuration.save(prog);
 
                 }
-            } else if (selectedValue === "Diagnostic") {
+            } else if (selectedValue === "Diag") {
                 if (configuration.get("param") !== "diag") {
                     stopCurrentAnimation(true);
                     var diag = {
                         param: "diag",
                         surface: "surface",
                         level: "currents",
-                        overlayType: "default",
+                        overlayType: DEFAULT_OVERLAYS["diag"],
                         date: "current"
                     };
                     configuration.save(diag);
@@ -1417,7 +1395,7 @@
                         param: "ice",
                         surface: "surface",
                         level: "currents",
-                        overlayType: "default",
+                        overlayType: DEFAULT_OVERLAYS["ice"],
                         date:"current"
                     };
                     configuration.save(ice);
@@ -1429,7 +1407,7 @@
                         param: "flux",
                         surface: "surface",
                         level: "currents",
-                        overlayType: "default",
+                        overlayType: DEFAULT_OVERLAYS["flux"],
                         date:"current"
                     };
                     configuration.save(flux);
@@ -1442,15 +1420,15 @@
         configuration.on("change:param", function(x, param) {
             var selectNode = d3.select("#mode-select").node();
             if (selectNode) {
-                if(param === "wind" ){
+                if(param === "air" ){
                     selectNode.value = "Air";
-                    d3.select("#overlay-select").node().value = "WindSpeed";
+                    d3.select("#overlay-select-air").node().value = "AirCurrents";
                 }else if(param === "prog" ){
-                    selectNode.value = "Prognostic";
-                    d3.select("#overlay-select-prog").node().value = "Currents";
+                    selectNode.value = "Prog";
+                    d3.select("#overlay-select-prog").node().value = "ProgCurrents";
                 }else if(param === "diag" ){
-                    selectNode.value = "Diagnostic";
-                    d3.select("#overlay-select-diag").node().value = "BarotropicCurrents";
+                    selectNode.value = "Diag";
+                    d3.select("#overlay-select-diag").node().value = "DiagCurrents";
                 }else if(param === "ice" ){
                     selectNode.value = "Ice";
                     d3.select("#overlay-select-ice").node().value = "IceCurrents";
@@ -1480,7 +1458,7 @@
             var selectedOption = this.options[this.selectedIndex];
             var id = selectedOption.id; // e.g., "surface-level", "isobaric-1000hPa"
             var parts = id.split("-");
-            configuration.save({param: "wind", surface: parts[0], level: parts[1]});
+            configuration.save({param: "air", surface: parts[0], level: parts[1]});
         });
         configuration.on("change", function(model) {
             var surface = model.get("surface");
@@ -1501,14 +1479,14 @@
 
 
         // Overlay select element event handler and configuration listener
-        d3.select("#overlay-select").on("change", function() {
+        d3.select("#overlay-select-air").on("change", function() {
             var value = this.value;
             switch (value) {
                 case "None":
                     configuration.save({overlayType: "off"});
                     break;
-                case "WindSpeed":
-                    configuration.save({param: "wind", overlayType: "default"});
+                case "AirCurrents":
+                    configuration.save({param: "air", overlayType: "air_currents"});
                     break;
                 case "Temperature":
                     configuration.save({overlayType: "air_temperature"});
@@ -1523,8 +1501,8 @@
             if (!selectNode) return;
 
             var value = "None";
-            if (overlayType === "default") {
-                value = "WindSpeed";
+            if (overlayType === "air_currents") {
+                value = "AirCurrents";
             } else if (overlayType === "air_temperature") {
                 value = "Temperature";
             } else if (overlayType === "relative_humidity") {
@@ -1549,8 +1527,8 @@
                 case "None":
                     configuration.save({overlayType: "off"});
                     break;
-                case "Currents":
-                    configuration.save({param: "prog",overlayType: "default"});
+                case "ProgCurrents":
+                    configuration.save({param: "prog",overlayType: "prog_currents"});
                     break;
                 case "SeaSurfaceTemperature":
                     configuration.save({overlayType: "prog_sea_surface_temperature"});
@@ -1570,8 +1548,8 @@
             var value = "None";
             if (overlayType === "off") {
                 value = "None";
-            } else if (overlayType === "default") {
-                value = "Currents";
+            } else if (overlayType === "prog_currents") {
+                value = "ProgCurrents";
             } else if (overlayType === "prog_sea_surface_temperature") {
                 value = "SeaSurfaceTemperature";
             } else if (overlayType === "prog_sea_surface_salinity") {
@@ -1596,8 +1574,8 @@
                 case "None":
                     configuration.save({overlayType: "off"});
                     break;
-                case "BarotropicCurrents":
-                    configuration.save({param: "diag", overlayType: "default"});
+                case "DiagCurrents":
+                    configuration.save({param: "diag", overlayType: "diag_currents"});
                     break;
                 case "SeaSurfaceHeight":
                     configuration.save({overlayType: "diag_sea_surface_elevation"});
@@ -1617,8 +1595,8 @@
             var value = "None";
             if (overlayType === "off") {
                 value = "None";
-            } else if (overlayType === "default") {
-                value = "BarotropicCurrents";
+            } else if (overlayType === "diag_currents") {
+                value = "DiagCurrents";
             } else if (overlayType === "diag_sea_surface_elevation") {
                 value = "SeaSurfaceHeight";
             } else if (overlayType === "diag_surface_boundary_layer_thickness") {
@@ -1644,7 +1622,7 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "IceCurrents":
-                    configuration.save({param: "ice",overlayType: "default"});
+                    configuration.save({param: "ice",overlayType: "ice_currents"});
                     break;
                 case "IceCoverage":
                     configuration.save({overlayType: "ice_coverage"});
@@ -1664,7 +1642,7 @@
             var value = "None";
             if (overlayType === "off") {
                 value = "None";
-            } else if (overlayType === "default") {
+            } else if (overlayType === "ice_currents") {
                 value = "IceCurrents";
             } else if (overlayType === "ice_coverage") {
                 value = "IceCoverage";
@@ -1692,7 +1670,7 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "FluxCurrents":
-                    configuration.save({param: "flux",overlayType: "default"});
+                    configuration.save({param: "flux",overlayType: "flux_currents"});
                     break;
                 case "IceCoverage":
                     configuration.save({overlayType: "flux_siconc"});
@@ -1715,7 +1693,7 @@
             var value = "None";
             if (overlayType === "off") {
                 value = "None";
-            } else if (overlayType === "default") {
+            } else if (overlayType === "flux_currents") {
                 value = "FluxCurrents";
             } else if (overlayType === "flux_siconc") {
                 value = "IceCoverage";

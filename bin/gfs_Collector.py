@@ -258,7 +258,7 @@ def main():
                         GFS_VARIABLE_SPECS = [
                             {
                                 "name": var,
-                                "output_type": "wind" if var in ["u", "v"] else ds.data_vars[var].attrs.get("GRIB_cfName", "unknown"),
+                                "output_type": "air_currents" if var in ["u", "v"] else ds.data_vars[var].attrs.get("GRIB_cfName", "unknown"),
                                 "parameterName": ds.data_vars[var].attrs.get("GRIB_name", "unknown"),
                                 "parameterUnit": ds.data_vars[var].attrs.get("GRIB_units", "unknown"),
                             }

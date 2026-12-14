@@ -35,7 +35,7 @@ var products = function() {
     function earthDataServiceUrl(attr, type){
 
 
-        var mode =  attr.param === 'wind' ? 'air' : attr.param ;
+        var mode =   attr.param ;
         var stamp, level, surface , url, prefix;
 
         if( mode === 'air'){
@@ -111,15 +111,15 @@ var products = function() {
         }
     }
 
-    // wind 를 제외한 다른 overlayType 은 default 인 wind를 (matches: _.matches({param: "wind"}),)호출한후 호출한다.
+    // wind 를 제외한 다른 overlayType 은 default 인  AC를 (matches: _.matches({param: "wind"}),)호출한후 호출한다.
     // 그래서 earthDataServiceUrl 호출시 반드시 overlayType 을 넘겨야 한다.
     var FACTORIES = {
-        "wind": {
-            matches: _.matches({param: "wind"}),
+        "air_currents": {
+            matches: _.matches({param: "air"}),
             create: function(attr) {
                 return buildProduct({
                     field: "vector",
-                    type: "wind",
+                    type: "air",
                     guide: {
                         params: ["Atmosphere Velocity"],
                         summary: "공기가 동서(U)·남북(V) 방향으로 얼마나 세게 부는지 보여줍니다. 색이 진하거나 밝을수록 강풍입니다."
@@ -128,7 +128,7 @@ var products = function() {
                         name: {en: "Air"},
                         qualifier: {en: " @ " + describeSurface(attr)}
                     }),
-                  paths: [ earthDataServiceUrl(attr, 'wind') ],
+                    paths: [ earthDataServiceUrl(attr,  "air_currents") ],
                     date: gfsDate(attr),
                     builder: function(file) {
                         var uData = file[0].data, vData = file[1].data;
@@ -177,7 +177,7 @@ var products = function() {
             }
         } ,
         "air_temperature": {
-            matches: _.matches({param: "wind", overlayType: "air_temperature"}),
+            matches: _.matches({param: "air", overlayType: "air_temperature"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -227,7 +227,7 @@ var products = function() {
             }
         },
         "relative_humidity": {
-            matches: _.matches({param: "wind", overlayType: "relative_humidity"}),
+            matches: _.matches({param: "air", overlayType: "relative_humidity"}),
             create: function(attr) {
                 return buildProduct({
                     field: "scalar",
@@ -275,52 +275,52 @@ var products = function() {
         "prog_currents": {
             matches: _.matches({param: "prog"}),
             create: function(attr) {
-                    return buildProduct({
-                        date: gfsDate(attr),
-                        field: "vector",
-                        type: "prog_currents",
-                        guide: {
-                            params: ["Ocean Velocity"],
-                            summary: "바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다."
-                        },
-                        description: localize({
-                            name: {en: "Ocean"},
-                            qualifier: {en: " @ Surface"}
-                        }),
-                        paths: [ earthDataServiceUrl(attr, 'prog_currents') ],
+                return buildProduct({
+                    date: gfsDate(attr),
+                    field: "vector",
+                    type: "prog_currents",
+                    guide: {
+                        params: ["Ocean Velocity"],
+                        summary: "바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다."
+                    },
+                    description: localize({
+                        name: {en: "Ocean"},
+                        qualifier: {en: " @ Surface"}
+                    }),
+                    paths: [ earthDataServiceUrl(attr,  "prog_currents") ],
 
-                        builder: function(file) {
-                            var uData = file[0].data, vData = file[1].data;
-                            return {
-                                header: file[0].header,
-                                interpolate: bilinearInterpolateVector,
-                                data: function(i) {
-                                    var u = uData[i], v = vData[i];
-                                    return µ.isValue(u) && µ.isValue(v) ? [u, v] : null;
-                                }
+                    builder: function(file) {
+                        var uData = file[0].data, vData = file[1].data;
+                        return {
+                            header: file[0].header,
+                            interpolate: bilinearInterpolateVector,
+                            data: function(i) {
+                                var u = uData[i], v = vData[i];
+                                return µ.isValue(u) && µ.isValue(v) ? [u, v] : null;
                             }
-                        },
-                        units: [
-                            {label: "m/s",  conversion: function(x) { return x; },            precision: 2},
-                            {label: "km/h", conversion: function(x) { return x * 3.6; },      precision: 1},
-                            {label: "kn",   conversion: function(x) { return x * 1.943844; }, precision: 1},
-                            {label: "mph",  conversion: function(x) { return x * 2.236936; }, precision: 1}
-                        ],
-                        scale: {
-                            bounds: [0, 2.5],
-                            gradient: µ.segmentedColorScale([
-                                [0.0,  [18, 32, 86]],     // 0.0: 정체/극미약 (딥 네이비-블루)
-                                [0.2,  [24, 95, 225]],    // 0.2: 약한 흐름 (로열 블루)
-                                [0.5,  [22, 195, 220]],   // 0.5: 완만한 흐름 (시안/청록)
-                                [0.8,  [45, 225, 130]],   // 0.8: 보통 유속 (에메랄드 그린)
-                                [1.2,  [245, 220, 45]],   // 1.2: 다소 빠른 흐름 (옐로우)
-                                [1.7,  [245, 125, 30]],   // 1.7: 강한 해류 (오렌지)
-                                [2.2,  [230, 35, 55]],    // 2.2: 매우 강한 해류 (레드)
-                                [2.5,  [165, 20, 95]]     // 2.5: 최대 상한 (크림슨/마젠타)
-                            ])
-                        },
-                        particles: {velocityScale: 1/4400, maxIntensity: 0.7, style: "pulse"}
-                    });
+                        }
+                    },
+                    units: [
+                        {label: "m/s",  conversion: function(x) { return x; },            precision: 2},
+                        {label: "km/h", conversion: function(x) { return x * 3.6; },      precision: 1},
+                        {label: "kn",   conversion: function(x) { return x * 1.943844; }, precision: 1},
+                        {label: "mph",  conversion: function(x) { return x * 2.236936; }, precision: 1}
+                    ],
+                    scale: {
+                        bounds: [0, 2.5],
+                        gradient: µ.segmentedColorScale([
+                            [0.0,  [18, 32, 86]],     // 0.0: 정체/극미약 (딥 네이비-블루)
+                            [0.2,  [24, 95, 225]],    // 0.2: 약한 흐름 (로열 블루)
+                            [0.5,  [22, 195, 220]],   // 0.5: 완만한 흐름 (시안/청록)
+                            [0.8,  [45, 225, 130]],   // 0.8: 보통 유속 (에메랄드 그린)
+                            [1.2,  [245, 220, 45]],   // 1.2: 다소 빠른 흐름 (옐로우)
+                            [1.7,  [245, 125, 30]],   // 1.7: 강한 해류 (오렌지)
+                            [2.2,  [230, 35, 55]],    // 2.2: 매우 강한 해류 (레드)
+                            [2.5,  [165, 20, 95]]     // 2.5: 최대 상한 (크림슨/마젠타)
+                        ])
+                    },
+                    particles: {velocityScale: 1/4400, maxIntensity: 0.7, style: "pulse"}
+                });
             }
         },
         "prog_sea_surface_temperature": {
@@ -415,17 +415,17 @@ var products = function() {
                 });
             }
         },
-/*
-단계	등급명	산호에게 일어나는 일
-0	스트레스 없음 (No Stress)	평온한 상태입니다.
-1	백화 주시 (Watch)	수온이 평소보다 살짝 높아지기 시작했습니다.
-2	백화 주의 (Warning)	열 스트레스가 쌓여 백화가 시작될 수 있습니다.
-3	경보 1단계 (Alert Level 1)	산호초 전반에 걸쳐 백화 현상이 나타날 가능성이 큽니다.
-4	경보 2단계 (Alert Level 2)	열에 약한 산호들이 죽기 시작합니다.
-5	경보 3단계 (Alert Level 3)	여러 종의 산호가 집단으로 폐사할 위험이 큽니다.
-6	경보 4단계 (Alert Level 4)	50% 이상의 산호가 죽는 심각한 피해가 예상됩니다.
-7	경보 5단계 (Alert Level 5)	80% 이상의 산호가 폐사하는 재앙적 수준입니다.
- */
+        /*
+        단계	등급명	산호에게 일어나는 일
+        0	스트레스 없음 (No Stress)	평온한 상태입니다.
+        1	백화 주시 (Watch)	수온이 평소보다 살짝 높아지기 시작했습니다.
+        2	백화 주의 (Warning)	열 스트레스가 쌓여 백화가 시작될 수 있습니다.
+        3	경보 1단계 (Alert Level 1)	산호초 전반에 걸쳐 백화 현상이 나타날 가능성이 큽니다.
+        4	경보 2단계 (Alert Level 2)	열에 약한 산호들이 죽기 시작합니다.
+        5	경보 3단계 (Alert Level 3)	여러 종의 산호가 집단으로 폐사할 위험이 큽니다.
+        6	경보 4단계 (Alert Level 4)	50% 이상의 산호가 죽는 심각한 피해가 예상됩니다.
+        7	경보 5단계 (Alert Level 5)	80% 이상의 산호가 폐사하는 재앙적 수준입니다.
+         */
         "prog_baa": {
             matches: _.matches({param: "prog", overlayType: "prog_baa"}),
             create: function(attr) {
@@ -493,7 +493,7 @@ var products = function() {
                         name: {en: "Ocean"},
                         qualifier: {en: " @ Surface"}
                     }),
-                    paths: [ earthDataServiceUrl(attr, 'diag_currents') ],
+                    paths: [ earthDataServiceUrl(attr,  "diag_currents") ],
 
                     builder: function(file) {
                         var uData = file[0].data, vData = file[1].data;
@@ -680,7 +680,7 @@ var products = function() {
                         name: {en: "Ice"},
                         qualifier: {en: " @ Surface"}
                     }),
-                    paths: [ earthDataServiceUrl(attr, 'ice_currents') ],
+                    paths: [ earthDataServiceUrl(attr,   "ice_currents") ],
 
                     builder: function(file) {
                         var uData = file[0].data, vData = file[1].data;
@@ -864,7 +864,7 @@ var products = function() {
                         name: {en: "Climate Flux"},
                         qualifier: {en: " @ Surface"}
                     }),
-                    paths: [ earthDataServiceUrl(attr, "flux_currents") ],
+                    paths: [ earthDataServiceUrl(attr,  "flux_currents") ],
                     date: gfsDate(attr),
                     builder: function(file) {
                         var uData = file[0].data, vData = file[1].data;
@@ -1107,29 +1107,7 @@ var products = function() {
         return [u, v, Math.sqrt(u * u + v * v)];
     }
 
-    /**
-     * Builds an interpolator for the specified data in the form of JSON-ified GRIB files. Example:
-     *
-     *     [
-     *       {
-     *         "header": {
-     *           "centerName": "NCEP",
-     *           "refTime": "2013-11-30T18:00:00.000Z",
-     *           "forecastTime": 6,
-     *           "nx": 360,
-     *           "ny": 181,
-     *           "lo1": 0,
-     *           "la1": 90,
-     *           "lo2": 359,
-     *           "la2": -90,
-     *           "dx": 1,
-     *           "dy": 1
-     *         },
-     *         "data": [3.42, 3.31, 3.19, 3.08, 2.96, 2.84, 2.72, 2.6, 2.47, ...]
-     *       }
-     *     ]
-     *
-     */
+
     function buildGrid(builder) {
         // var builder = createBuilder(data);
 
@@ -1211,7 +1189,6 @@ var products = function() {
             }
         };
     }
-
 
 
     function productsFor(attributes) {
