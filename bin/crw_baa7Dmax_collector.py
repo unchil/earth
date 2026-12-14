@@ -544,6 +544,11 @@ def decode_and_insert_baa(
                 cursor.execute(query_batch, record)
                 total_batch_rows += 1
 
+                conn.cursor().execute(
+                    "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type = :type ",
+                    {"mode": MODE, "type": DATA_TYPE},
+                )
+
                 query_current = """
                                 INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
                                 VALUES (?, ?, ?, ?, ?, ?)
@@ -553,7 +558,7 @@ def decode_and_insert_baa(
                 cursor.execute(query_current, record)
                 total_current_rows += 1
 
-                conn.commit()
+
                 db_insert_ok = True
                 print(
                     f">> {src_file.name}: valid_time={valid_time}, mode={MODE}, "
@@ -568,11 +573,6 @@ def decode_and_insert_baa(
 
 
         if db_insert_ok and use_db == "Y":
-            time_str = valid_time
-            conn.cursor().execute(
-                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type = :type AND forecast_time < :forecast_time",
-                {"mode": MODE, "type": DATA_TYPE, "forecast_time": time_str},
-            )
             conn.commit()
 
         if db_insert_ok and use_db == "Y" and delete_after_insert:

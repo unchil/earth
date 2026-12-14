@@ -526,6 +526,11 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
 
         conn.cursor().executemany(query_batch, batch_data)
 
+        conn.cursor().execute(
+            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type <> :type ",
+            {"mode": MODE, "type": f"{MODE}_baa"},
+        )
+
         query_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
                            VALUES (?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
@@ -722,12 +727,6 @@ def main() -> None:
 
     if conn:
         if insert_payload(conn):
-            time_str = pd.to_datetime(ref_time).strftime("%Y%m%d%H")
-            conn.cursor().execute(
-                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type <> :type AND forecast_time < :forecast_time",
-                {"mode": MODE, "type": f"{MODE}_baa", "forecast_time": time_str},
-            )
-            conn.commit()
             cleanup_downloaded_files(args.download_dir, MODE)
         conn.close()
 

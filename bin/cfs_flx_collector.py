@@ -347,6 +347,12 @@ def decode_cfs_flux(use_db: str) -> None:
     total_current_rows = 0
     deleted_count = 0
 
+    if use_db == "Y" and cursor is not None:
+        conn.cursor().execute(
+            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix",
+            {"mode": MODE, "type_prefix": f"{MODE}%"},
+        )
+
     for src_file in src_files:
         if not src_file.is_file():
             continue
@@ -450,6 +456,7 @@ def decode_cfs_flux(use_db: str) -> None:
                 cursor.executemany(query_batch, file_records)
                 total_batch_rows += len(file_records)
 
+
                 if time_delta == 0 and file_records:
                     query_current = """
                                     INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
@@ -460,7 +467,7 @@ def decode_cfs_flux(use_db: str) -> None:
                     cursor.executemany(query_current, file_records)
                     total_current_rows += len(file_records)
 
-                conn.commit()
+
                 db_insert_ok = True
                 print(
                     f">> {src_file.name}: valid_time={valid_time}, time_delta={time_delta}h "
@@ -473,13 +480,8 @@ def decode_cfs_flux(use_db: str) -> None:
             print(f"데이터 디코딩/Insert 중 오류 발생 ({src_file.name}): {e}")
 
 
+
         if db_insert_ok and use_db == "Y":
-            time_str = meta["valid_dt"].strftime("%Y%m%d%H")
-            conn.cursor().execute(
-                "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix AND forecast_time < :forecast_time",
-                {"mode": MODE, "type_prefix": f"{MODE}%", "forecast_time": time_str},
-            )
-            conn.commit()
 
             try:
                 src_file.unlink()
@@ -489,6 +491,9 @@ def decode_cfs_flux(use_db: str) -> None:
                 print(f"다운로드 파일 삭제 실패 ({src_file}): {del_err}")
 
     if conn:
+        if db_insert_ok:
+            conn.commit()
+
         print(
             f">> Earth_Tbl:{total_batch_rows}, Earth_Current_Tbl:{total_current_rows} "
             f"데이터 처리 완료 (삭제된 파일: {deleted_count}개)"
