@@ -58,6 +58,9 @@ INVALID_RESPONSE_PATTERNS = [
     "<html".encode("utf-8"),
 ]
 
+batch_data: List[Tuple] = []
+current_data: List[Tuple] = []
+
 
 def fetch_url(url: str) -> str:
     try:
@@ -322,6 +325,53 @@ def download_cfs_flux(
     print("=== 모든 CFS Flux 데이터 다운로드 완료 ===")
 
 
+
+def insert_payload(conn: sqlite3.Connection) -> bool:
+
+    cursor = conn.cursor()
+
+    try:
+        stmt_batch = """
+                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
+                     VALUES (?, ?, ?, ?, ?, ?)
+                         ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                         grib2json = excluded.grib2json \
+                     """
+
+        stmt_current_del = """
+                           DELETE FROM Earth_Current_Tbl
+                           WHERE mode = :mode
+                             AND type LIKE :type_prefix \
+                           """
+
+        stmt_current_del_params = {
+            "mode": MODE,
+            "type_prefix": f"{MODE}%",
+        }
+
+        stmt_current = """
+                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
+                       VALUES (?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                           grib2json = excluded.grib2json \
+                       """
+
+        cursor.executemany(stmt_batch, batch_data)
+        cursor.execute(stmt_current_del, stmt_current_del_params)
+        cursor.executemany(stmt_current, current_data)
+
+        conn.commit()
+        print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
+        return True
+
+    except Exception as e:
+        conn.rollback()
+        print(f"데이터 Insert 중 오류 발생: {e}")
+        return False
+
+
+
+
 def decode_cfs_flux(use_db: str) -> None:
     print("=== CFS Flux 보간(xESMF conservative) 및 디코딩 시작 ===")
 
@@ -335,23 +385,16 @@ def decode_cfs_flux(use_db: str) -> None:
         return
 
     conn = None
-    cursor = None
+
     if use_db == "Y":
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(DB_PATH))
-        cursor = conn.cursor()
 
 
     regridder: Optional[xe.Regridder] = None
     total_batch_rows = 0
     total_current_rows = 0
     deleted_count = 0
-
-    if use_db == "Y" and cursor is not None:
-        conn.cursor().execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix",
-            {"mode": MODE, "type_prefix": f"{MODE}%"},
-        )
 
     for src_file in src_files:
         if not src_file.is_file():
@@ -364,7 +407,6 @@ def decode_cfs_flux(use_db: str) -> None:
 
         valid_time = meta["valid_time"]
         time_delta = meta["time_delta"]
-        db_insert_ok = False
 
         try:
             with xr.open_dataset(
@@ -377,7 +419,6 @@ def decode_cfs_flux(use_db: str) -> None:
             ) as ds:
 
                 ds = ds.sortby("latitude", ascending=False)
-
 
                 if regridder is None:
                     regridder = build_conservative_regridder(ds, DEFAULT_WEIGHTS_PATH,)
@@ -411,7 +452,7 @@ def decode_cfs_flux(use_db: str) -> None:
                         continue
                     grouped_specs.setdefault(spec["output_type"], []).append(spec)
 
-                file_records = []
+
                 for output_type, output_specs in grouped_specs.items():
                     payload: List[Dict] = []
                     for spec in output_specs:
@@ -434,7 +475,7 @@ def decode_cfs_flux(use_db: str) -> None:
                         )
                         payload.append({"header": header, "data": data})
 
-                    if payload:
+                    if payload and conn:
                         payload_json = json.dumps(payload)
                         record = (
                             valid_time,
@@ -444,45 +485,16 @@ def decode_cfs_flux(use_db: str) -> None:
                             "level",
                             payload_json,
                         )
-                        file_records.append(record)
 
-            if use_db == "Y" and cursor is not None:
-                query_batch = """
-                              INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                              VALUES (?, ?, ?, ?, ?, ?)
-                                  ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                                  grib2json = excluded.grib2json \
-                              """
-                cursor.executemany(query_batch, file_records)
-                total_batch_rows += len(file_records)
+                        batch_data.append(record)
 
-
-                if time_delta == 0 and file_records:
-                    query_current = """
-                                    INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                                    VALUES (?, ?, ?, ?, ?, ?)
-                                        ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                                        grib2json = excluded.grib2json \
-                                    """
-                    cursor.executemany(query_current, file_records)
-                    total_current_rows += len(file_records)
-
-
-                db_insert_ok = True
-                print(
-                    f">> {src_file.name}: valid_time={valid_time}, time_delta={time_delta}h "
-                    f"({len(file_records)}개 레코드 Insert 완료)"
-                )
+                        if time_delta == 0:
+                            current_data.append(record)
 
         except Exception as e:
-            if conn:
-                conn.rollback()
             print(f"데이터 디코딩/Insert 중 오류 발생 ({src_file.name}): {e}")
 
-
-
-        if db_insert_ok and use_db == "Y":
-
+        if use_db == "Y":
             try:
                 src_file.unlink()
                 deleted_count += 1
@@ -490,14 +502,9 @@ def decode_cfs_flux(use_db: str) -> None:
             except Exception as del_err:
                 print(f"다운로드 파일 삭제 실패 ({src_file}): {del_err}")
 
-    if conn:
-        if db_insert_ok:
-            conn.commit()
 
-        print(
-            f">> Earth_Tbl:{total_batch_rows}, Earth_Current_Tbl:{total_current_rows} "
-            f"데이터 처리 완료 (삭제된 파일: {deleted_count}개)"
-        )
+    if conn:
+        insert_payload(conn)
         conn.close()
 
     print("=== 모든 CFS Flux 데이터 디코딩 완료 ===")

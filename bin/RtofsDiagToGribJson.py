@@ -518,24 +518,36 @@ def get_first_rtofs_file(files_by_hour: Dict[int, Path]) -> Tuple[int, Path]:
 
 
 def insert_payload(conn: sqlite3.Connection) -> bool:
+
+    cursor = conn.cursor()
+
     try:
-        query_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
+        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
                          VALUES (?, ?, ?, ?, ?, ?)
                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
             grib2json = excluded.grib2json"""
-        conn.cursor().executemany(query_batch, batch_data)
-        conn.commit()
 
-        conn.cursor().execute(
-            "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type LIKE :type_prefix",
-            {"mode": MODE, "type_prefix": f"{MODE}%"},
-        )
 
-        query_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
+        stmt_current_del = """
+                           DELETE FROM Earth_Current_Tbl
+                           WHERE mode = :mode
+                             AND type LIKE :type_prefix \
+                           """
+
+        stmt_current_del_params = {
+            "mode": MODE,
+            "type_prefix": f"{MODE}%",
+        }
+
+        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
                            VALUES (?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
             grib2json = excluded.grib2json"""
-        conn.cursor().executemany(query_current, current_data)
+
+        cursor.executemany(stmt_batch, batch_data)
+        cursor.execute(stmt_current_del, stmt_current_del_params)
+        cursor.executemany(stmt_current, current_data)
+
         conn.commit()
         print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
         return True

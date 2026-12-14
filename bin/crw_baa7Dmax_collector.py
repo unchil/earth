@@ -57,6 +57,10 @@ INVALID_RESPONSE_PATTERNS = [
 ]
 
 
+batch_data: List[Tuple] = []
+current_data: List[Tuple] = []
+
+
 def is_invalid_response(content: bytes) -> bool:
     lowered = content.lower()
     return any(pattern.lower() in lowered for pattern in INVALID_RESPONSE_PATTERNS)
@@ -448,6 +452,52 @@ def extract_valid_baa(
         return [{"header": header, "data": data}], valid_time
 
 
+
+def insert_payload(conn: sqlite3.Connection) -> bool:
+
+    cursor = conn.cursor()
+
+    try:
+        stmt_batch = """
+                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
+                     VALUES (?, ?, ?, ?, ?, ?)
+                         ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                         grib2json = excluded.grib2json \
+                     """
+
+        stmt_current_del = """
+                           DELETE FROM Earth_Current_Tbl
+                           WHERE mode = :mode
+                             AND type = :type \
+                           """
+
+        stmt_current_del_params = {
+            "mode": MODE,
+            "type": DATA_TYPE,
+        }
+
+        stmt_current = """
+                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
+                       VALUES (?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                           grib2json = excluded.grib2json \
+                       """
+
+        cursor.executemany(stmt_batch, batch_data)
+        cursor.execute(stmt_current_del, stmt_current_del_params)
+        cursor.executemany(stmt_current, current_data)
+
+        conn.commit()
+        print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
+        return True
+
+    except Exception as e:
+        conn.rollback()
+        print(f"데이터 Insert 중 오류 발생: {e}")
+        return False
+
+
+
 def decode_and_insert_baa(
         input_dir: Path = DIR_DOWNLOAD,
         use_db: str = "Y",
@@ -481,12 +531,10 @@ def decode_and_insert_baa(
     shared_ocean_mask: Optional[np.ndarray] = None
 
     conn = None
-    cursor = None
+
     if use_db == "Y":
         DB_PATH.parent.mkdir(parents=True, exist_ok=True)
         conn = sqlite3.connect(str(DB_PATH))
-        cursor = conn.cursor()
-
 
     total_batch_rows = 0
     total_current_rows = 0
@@ -534,48 +582,16 @@ def decode_and_insert_baa(
                 payload_json,
             )
 
-            if use_db == "Y" and cursor is not None:
-                query_batch = """
-                              INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                              VALUES (?, ?, ?, ?, ?, ?)
-                                  ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                                  grib2json = excluded.grib2json
-                              """
-                cursor.execute(query_batch, record)
-                total_batch_rows += 1
-
-                conn.cursor().execute(
-                    "DELETE FROM Earth_Current_Tbl WHERE mode = :mode AND  type = :type ",
-                    {"mode": MODE, "type": DATA_TYPE},
-                )
-
-                query_current = """
-                                INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                                VALUES (?, ?, ?, ?, ?, ?)
-                                    ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                                    grib2json = excluded.grib2json
-                                """
-                cursor.execute(query_current, record)
-                total_current_rows += 1
-
-
-                db_insert_ok = True
-                print(
-                    f">> {src_file.name}: valid_time={valid_time}, mode={MODE}, "
-                    f"type={DATA_TYPE} DB Insert 완료"
-                )
+            if payload:
+                batch_data.append(record)
+                current_data.append(record)
 
 
         except Exception as e:
-            if conn:
-                conn.rollback()
-            print(f"데이터 디코딩/Insert 중 오류 발생 ({src_file.name}): {e}")
+            print(f"데이터 디코딩 중 오류 발생 ({src_file.name}): {e}")
 
 
-        if db_insert_ok and use_db == "Y":
-            conn.commit()
-
-        if db_insert_ok and use_db == "Y" and delete_after_insert:
+        if use_db == "Y":
             try:
                 src_file.unlink()
                 deleted_count += 1
@@ -584,10 +600,7 @@ def decode_and_insert_baa(
                 print(f"다운로드 파일 삭제 실패 ({src_file}): {del_err}")
 
     if conn:
-        print(
-            f">> Earth_Tbl:{total_batch_rows}, Earth_Current_Tbl:{total_current_rows} "
-            f"데이터 처리 완료 (삭제된 파일: {deleted_count}개)"
-        )
+        insert_payload(conn)
         conn.close()
 
     print("=== CRW BAA 디코딩 완료 ===")
