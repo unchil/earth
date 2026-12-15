@@ -179,7 +179,8 @@ var products = function() {
         gfsDate: gfsDate,
         describeSurface: describeSurface,
         localize: localize,
-        bilinearInterpolateVector: bilinearInterpolateVector
+        bilinearInterpolateVector: bilinearInterpolateVector,
+        bilinearInterpolateScalar: bilinearInterpolateScalar
     };
 
     var FACTORIES = window.FACTORIES || {};
