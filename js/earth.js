@@ -28,15 +28,8 @@
      * 각 param(mode)에 따른 기본 overlayType을 매핑
      * 기존 "default"를 대신하여 FACTORIES의 Key값을 할당함
      */
-    var DEFAULT_OVERLAYS = {
-        "air": "air_currents",
-        "prog": "prog_currents" ,
-        "diag": "diag_currents" ,
-        "ice": "ice_currents" ,
-        "flux": "flux_currents" ,
-    };
 
-
+    var DEFAULT_OVERLAYS = window.DEFAULT_OVERLAYS || {};
 
     var view = µ.view();
     var log = µ.log();

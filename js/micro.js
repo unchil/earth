@@ -9,13 +9,9 @@
 var µ = function() {
     "use strict";
 
-    var DEFAULT_OVERLAYS = {
-        "air": "air_currents",
-        "prog": "prog_currents" ,
-        "diag": "diag_currents" ,
-        "ice": "ice_currents" ,
-        "flux": "flux_currents" ,
-    };
+
+    var DEFAULT_OVERLAYS = window.DEFAULT_OVERLAYS || {};
+
 
     var τ = 2 * Math.PI;
     var H = 0.0000360;  // 0.0000360°φ ~= 4m
