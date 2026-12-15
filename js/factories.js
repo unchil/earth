@@ -4,11 +4,10 @@ var FACTORIES = window.FACTORIES = (function () {
     var context = window.productFactoryContext;
 
     return {
-        "air_currents": {
+        air_currents: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "vector",
-                    type: "air",
                     guide: {
                         params: ["Atmosphere Velocity"],
                         summary: "공기가 동서(U)·남북(V) 방향으로 얼마나 세게 부는지 보여줍니다. 색이 진하거나 밝을수록 강풍입니다."
@@ -52,11 +51,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         } ,
-        "air_temperature": {
+        air_temperature: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "air_temperature",
                     guide: {
                         params: ["Temperature"],
                         summary: "선택한 고도나 지표 부근 공기의 온도입니다. 0°C(273.15 K) 기준으로 한랭·온난 기단 분포를 파악할 수 있습니다."
@@ -101,11 +99,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "relative_humidity": {
+        relative_humidity: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "relative_humidity",
                     guide: {
                         params: ["Relative Humidity"],
                         summary: "공기가 머금을 수 있는 수증기량 대비 실제 습도 비율(%)입니다. 높을수록 구름 생성이나 비가 올 가능성이 큽니다."
@@ -146,12 +143,11 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
 
-        "prog_currents": {
+        prog_currents: {
             create: function(attr) {
                 return context.buildProduct({
                     date: context.getDate(attr),
                     field: "vector",
-                    type: "prog_currents",
                     guide: {
                         params: ["Ocean Velocity"],
                         summary: "바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다."
@@ -196,11 +192,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "prog_sea_surface_temperature": {
+        prog_sea_surface_temperature: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "prog_sea_surface_temperature",
                     guide: {
                         params: ["Sea Surface Temperature"],
                         summary: "바닷물 표면 온도(SST)입니다. 따뜻한 난류와 차가운 한류의 경계, 해양 열파 등을 확인할 수 있습니다."
@@ -242,11 +237,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "prog_sea_surface_salinity": {
+        prog_sea_surface_salinity: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "prog_sea_surface_salinity",
                     guide: {
                         params: ["Sea Surface Salinity"],
                         summary: "바다 표면의 염분 농도(psu)입니다. 큰 강물이 유입되는 연안은 낮고, 증발이 활발한 외양은 높게 나타납니다."
@@ -287,11 +281,10 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
 
-        "prog_baa": {
+        prog_baa: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "prog_baa",
                     guide: {
                         params: ["Bleaching Alert Area (7-Day Max)"],
                         summary: "최근 7일간 산호가 겪은 최대 열 스트레스(백화 경보 등급 0~7)입니다. 높을수록 백화·폐사 위험이 큽니다."
@@ -336,12 +329,11 @@ var FACTORIES = window.FACTORIES = (function () {
         // 밀도 성층화에 의한 수직적인 유속 차이(경압 성분, baroclinic)를 제외한, 해수면 경사나 기압 차이에 의해 물기둥 전체가 동일하게 움직이는 흐름을 나타냅니다.
         //barotropic_currents (u_barotropic_velocity + v_barotropic_velocity, 단위: m/s)
         //(단일 성분 스칼라 오버레이로 별도 노출할 경우 bounds: [-1.5, 1.5]로 두고 0을 중립색으로 잡는 대칭 스케일을 권장합니다.)
-        "diag_currents": {
+        diag_currents: {
             create: function(attr) {
                 return context.buildProduct({
                     date: context.getDate(attr),
                     field: "vector",
-                    type: "diag_currents",
                     guide: {
                         params: ["Barotropic Velocity"],
                         summary: "수심 전체를 평균낸 순압 해류 흐름입니다. 물기둥 전체가 함께 움직이는 큰 순환 특성을 보여줍니다."
@@ -386,11 +378,10 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
         //ssh (해수면 고도 / Sea Surface Height, 단위: m)
-        "diag_sea_surface_elevation": {
+        diag_sea_surface_elevation: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "diag_sea_surface_elevation",
                     guide: {
                         params: ["Sea Surface Elevation"],
                         summary: "기준면 대비 해수면 높이 차이(m)입니다. 해류 기울기나 수온·기압 변화에 따른 해수면 변동을 나타납니다."
@@ -431,11 +422,10 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
         //surface_boundary_layer_thickness (표면 경계층 두께, 단위: m)
-        "diag_surface_boundary_layer_thickness": {
+        diag_surface_boundary_layer_thickness: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "diag_surface_boundary_layer_thickness",
                     guide: {
                         params: ["Surface Boundary Layer Thickness"],
                         summary: "바람과 표면 작용의 영향을 직접 받는 바닷물 층의 두께(m)입니다."
@@ -475,11 +465,10 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
         //mixed_layer_thickness (혼합층 두께 / MLD, 단위: m)
-        "diag_ocean_mixed_layer_thickness": {
+        diag_ocean_mixed_layer_thickness: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "diag_ocean_mixed_layer_thickness",
                     guide: {
                         params: ["Mixed Layer Thickness"],
                         summary: "수온과 밀도가 비교적 고르게 섞여 있는 해양 혼합층 깊이(m)입니다. 깊을수록 열 저장 용량이 큽니다."
@@ -519,11 +508,10 @@ var FACTORIES = window.FACTORIES = (function () {
             }
         },
 
-        "ice_currents": {
+        ice_currents: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "vector",
-                    type: "ice_currents",
                     guide: {
                         params: ["Glaciers Velocity"],
                         summary: "극지방 바다 얼음(해빙)이 바람과 해류를 타고 이동하는 속도와 방향입니다."
@@ -567,11 +555,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "ice_temperature": {
+        ice_temperature: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "ice_temperature",
                     guide: {
                         params: ["Glaciers Temperature"],
                         summary: "바다 얼음 표면의 온도입니다. 어는점(0°C)에 가까울수록 얼음이 녹기 쉬운 상태입니다."
@@ -613,11 +600,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "ice_coverage": {
+        ice_coverage: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "ice_coverage",
                     guide: {
                         params: ["Glaciers Coverage"],
                         summary: "해당 구역이 바다 얼음으로 덮인 비율(0~1)입니다. 1에 가까울수록 빽빽하게 얼어 있습니다."
@@ -654,11 +640,10 @@ var FACTORIES = window.FACTORIES = (function () {
                 });
             }
         },
-        "ice_thickness": {
+        ice_thickness: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "ice_thickness",
                     guide: {
                         params: ["Glaciers Thickness"],
                         summary: "바다 얼음의 두께(m)입니다. 두꺼울수록 계절 변화에도 잘 녹지 않는 다년생 얼음일 가능성이 높습니다."
@@ -699,11 +684,10 @@ var FACTORIES = window.FACTORIES = (function () {
 
 
         // UFLX + VFLX 결합 벡터 (Momentum Flux / Wind Stress, 단위: N/m^2)
-        "flux_currents": {
+        flux_currents: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "vector",
-                    type: "flux_currents",
                     guide: {
                         params: ["Flux Velocity"],
                         summary: "바람이 바다나 지표면을 밀며 전달하는 운동량 플럭스(바람 응력, N/m²)입니다. 해류를 움직이는 힘입니다."
@@ -747,11 +731,10 @@ var FACTORIES = window.FACTORIES = (function () {
         },
 
         // LHTFL 스칼라 (Latent Heat Net Flux, 단위: W/m^2)
-        "flux_slhtf": {
+        flux_slhtf: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "flux_slhtf",
                     guide: {
                         params: ["Latent Heat Net Flux"],
                         summary: "증발과 응결 과정에서 오가는 잠열 플럭스(W/m²)입니다. 양수(+)면 증발로 열이 방출되고, 음수(-)면 응결 등 반대 방향을 뜻합니다."
@@ -793,11 +776,10 @@ var FACTORIES = window.FACTORIES = (function () {
         },
 
         // SHTFL 스칼라 (Sensible Heat Net Flux, 단위: W/m^2)
-        "flux_ishf": {
+        flux_ishf: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "flux_ishf",
                     guide: {
                         params: ["Sensible Heat Net Flux"],
                         summary: "온도 차이에 의해 지표와 대기 사이에 직접 주고받는 현열 플럭스(W/m²)입니다."
@@ -839,11 +821,10 @@ var FACTORIES = window.FACTORIES = (function () {
         },
 
         // ICEC 스칼라 (Ice Cover / Sea Ice Concentration, cfgrib shortName: siconc, 단위: 0~1 비율)
-        "flux_siconc": {
+        flux_siconc: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "flux_siconc",
                     guide: {
                         params: ["Glaciers Coverage"],
                         summary: "기후 플럭스(CFS) 자료 기준 해빙 면적 비율입니다. 0~1(또는 0~100%) 범위로 얼음 분포를 보여줍니다."
@@ -883,11 +864,10 @@ var FACTORIES = window.FACTORIES = (function () {
         },
 
         // ICETK 스칼라 (Ice Thickness, cfgrib shortName: sithick, 단위: m / 작을수록 청색 → 두꺼울수록 흰색)
-        "flux_sithick": {
+        flux_sithick: {
             create: function(attr) {
                 return context.buildProduct({
                     field: "scalar",
-                    type: "flux_sithick",
                     guide: {
                         params: ["Glaciers Thickness"],
                         summary: "기후 플럭스(CFS) 자료 기준 해빙 두께(m)입니다."

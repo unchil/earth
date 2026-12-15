@@ -1086,14 +1086,7 @@
                 return;
             }
 
-
-            var langCode = d3.select("body").attr("data-lang") || "en";
-
-            var descObj = (activeGrid && typeof activeGrid.description === "function")
-                ? activeGrid.description(langCode)
-                : (activeGrid && typeof activeGrid.description === "function" ? activeGrid.description(langCode) : null);
-
-
+            var descObj = activeGrid?.description ?? null;
             var descTitle = descObj ? (descObj.name + (descObj.qualifier || "")) : selectedOptionText;
             var scaleObj =  activeGrid && activeGrid.scale;
             var unitsList = (activeGrid && activeGrid.units) || [];
@@ -1106,7 +1099,7 @@
             }
 
             var fieldType = (activeGrid && activeGrid.field) || "-";
-            var productType = (activeGrid && activeGrid.type) || overlayType;
+
 
             // units 기준 변환된 min~max도 함께 표기 (예: Kelvin -> °C / °F 병기)
             var convertedBoundsHtml = "";
@@ -1132,7 +1125,7 @@
 
             // FACTORIES 각 항목에 포함된 guide 정보로 배너 가이드 세팅
             var guideInfo = (activeGrid && activeGrid.guide) || null;
-            renderOverlayBannerGuide(guideInfo, productType);
+            renderOverlayBannerGuide(guideInfo, overlayType);
 
             banner.classed("hidden", false);
 
@@ -1208,7 +1201,7 @@
                     // Do a rebuild if we have no overlay grid.
                     rebuildRequired = true;
                 }
-                else if (overlay.type !== overlayType && !(overlayType === DEFAULT_OVERLAYS[ configuration.get("param")] && primary === overlay)) {
+                else if (!(overlayType === DEFAULT_OVERLAYS[ configuration.get("param")] && primary === overlay)) {
                     // Do a rebuild if the types are different.
                     rebuildRequired = true;
                 }
