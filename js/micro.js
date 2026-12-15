@@ -587,6 +587,7 @@ var µ = function() {
                 param: tokens[6],            // non-empty alphanumeric _
                 surface: tokens[7],          // non-empty alphanumeric _
                 level: tokens[8],            // non-empty alphanumeric _
+                field: "vector",
                 projection: "orthographic",
                 orientation: "",
                 topology: TOPOLOGY,

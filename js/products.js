@@ -2,6 +2,8 @@ var products = function() {
     "use strict";
     var ENDPOINT = "http://192.168.55.6:7788/earth/env";
 
+    var DEFAULT_OVERLAYS = window.DEFAULT_MODE.DEFAULT_OVERLAYS || {};
+
     function stepToDate(date, step) {
         var offset = Math.abs(step) === 10 ? (step < 0 ? -24 : 24) : step * 3;
         var adjusted = new Date(date);
@@ -177,12 +179,11 @@ var products = function() {
 
     function productsFor(attributes) {
         var results = [];
-        var isVector = attributes.overlayType.includes("_currents");
-
+        var isVector = attributes.field === "vector";
         if (isVector) {
             results.push(window.FACTORIES[attributes.overlayType].create(attributes));
         }else{
-            var vector_key = attributes.param + "_currents";
+            var vector_key = DEFAULT_OVERLAYS[attributes.param] ;
             results.push(window.FACTORIES[vector_key].create(attributes));
             results.push(window.FACTORIES[attributes.overlayType].create(attributes));
         }

@@ -39,35 +39,40 @@ var DEFAULT_MODE = window.DEFAULT_MODE = (function () {
             surface: "surface",
             level: "level",
             overlayType: DEFAULT_OVERLAYS["air"],
-            date:"current"
+            date:"current",
+            field: "vector"
         },
         prog: {
             param: "prog",
             surface: "surface",
             level: "currents",
             overlayType: DEFAULT_OVERLAYS["prog"],
-            date:"current"
+            date:"current",
+            field: "vector"
         },
         diag: {
             param: "diag",
             surface: "surface",
             level: "currents",
             overlayType: DEFAULT_OVERLAYS["diag"],
-            date: "current"
+            date: "current",
+            field: "vector"
         },
         ice: {
             param: "ice",
             surface: "surface",
             level: "currents",
             overlayType: DEFAULT_OVERLAYS["ice"],
-            date:"current"
+            date:"current",
+            field: "vector"
         },
         flux: {
             param: "flux",
             surface: "surface",
             level: "currents",
             overlayType: DEFAULT_OVERLAYS["flux"],
-            date:"current"
+            date:"current",
+            field: "vector"
         }
     }
 

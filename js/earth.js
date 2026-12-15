@@ -1429,13 +1429,13 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "AirCurrents":
-                    configuration.save({param: "air", overlayType: "air_currents"});
+                    configuration.save({param: "air", overlayType: "air_currents", field: "vector"});
                     break;
                 case "Temperature":
-                    configuration.save({overlayType: "air_temperature"});
+                    configuration.save({overlayType: "air_temperature", field: "scalar"});
                     break;
                 case "RelativeHumidity":
-                    configuration.save({overlayType: "relative_humidity"});
+                    configuration.save({overlayType: "relative_humidity", field: "scalar"});
                     break;
             }
         });
@@ -1471,16 +1471,16 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "ProgCurrents":
-                    configuration.save({param: "prog",overlayType: "prog_currents"});
+                    configuration.save({param: "prog",overlayType: "prog_currents", field: "vector"});
                     break;
                 case "SeaSurfaceTemperature":
-                    configuration.save({overlayType: "prog_sea_surface_temperature"});
+                    configuration.save({overlayType: "prog_sea_surface_temperature", field: "scalar"});
                     break;
                 case "SeaSurfaceSalinity":
-                    configuration.save({overlayType: "prog_sea_surface_salinity"});
+                    configuration.save({overlayType: "prog_sea_surface_salinity", field: "scalar"});
                     break;
                 case "BleachingAlertArea":
-                    configuration.save({overlayType: "prog_baa", date: "current", hour: "" });
+                    configuration.save({overlayType: "prog_baa", date: "current", hour: "", field: "scalar" });
                     break;
             }
         });
@@ -1518,16 +1518,16 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "DiagCurrents":
-                    configuration.save({param: "diag", overlayType: "diag_currents"});
+                    configuration.save({param: "diag", overlayType: "diag_currents", field: "vector"});
                     break;
                 case "SeaSurfaceHeight":
-                    configuration.save({overlayType: "diag_sea_surface_elevation"});
+                    configuration.save({overlayType: "diag_sea_surface_elevation", field: "scalar"});
                     break;
                 case "BoundaryLayerThickness":
-                    configuration.save({overlayType: "diag_surface_boundary_layer_thickness"});
+                    configuration.save({overlayType: "diag_surface_boundary_layer_thickness", field: "scalar"});
                     break;
                 case "MixedLayerThickness":
-                    configuration.save({overlayType: "diag_ocean_mixed_layer_thickness"});
+                    configuration.save({overlayType: "diag_ocean_mixed_layer_thickness", field: "scalar"});
                     break;
             }
         });
@@ -1565,16 +1565,16 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "IceCurrents":
-                    configuration.save({param: "ice",overlayType: "ice_currents"});
+                    configuration.save({param: "ice",overlayType: "ice_currents", field: "vector"});
                     break;
                 case "IceCoverage":
-                    configuration.save({overlayType: "ice_coverage"});
+                    configuration.save({overlayType: "ice_coverage", field: "scalar"});
                     break;
                 case "IceTemperature":
-                    configuration.save({overlayType: "ice_temperature"});
+                    configuration.save({overlayType: "ice_temperature", field: "scalar"});
                     break;
                 case "IceThickness":
-                    configuration.save({overlayType: "ice_thickness"});
+                    configuration.save({overlayType: "ice_thickness", field: "scalar"});
                     break;
             }
         });
@@ -1613,19 +1613,19 @@
                     configuration.save({overlayType: "off"});
                     break;
                 case "FluxCurrents":
-                    configuration.save({param: "flux",overlayType: "flux_currents"});
+                    configuration.save({param: "flux",overlayType: "flux_currents", field: "vector"});
                     break;
                 case "IceCoverage":
-                    configuration.save({overlayType: "flux_siconc"});
+                    configuration.save({overlayType: "flux_siconc", field: "scalar"});
                     break;
                 case "IceThickness":
-                    configuration.save({overlayType: "flux_sithick"});
+                    configuration.save({overlayType: "flux_sithick", field: "scalar"});
                     break;
                 case "LHTFL":
-                    configuration.save({overlayType: "flux_slhtf"});
+                    configuration.save({overlayType: "flux_slhtf", field: "scalar"});
                     break;
                 case "SHTFL":
-                    configuration.save({overlayType: "flux_ishf"});
+                    configuration.save({overlayType: "flux_ishf", field: "scalar"});
                     break;
             }
         });
