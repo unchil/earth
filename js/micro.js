@@ -10,7 +10,7 @@ var µ = function() {
     "use strict";
 
 
-    var DEFAULT_OVERLAYS = window.DEFAULT_OVERLAYS || {};
+    var DEFAULT_OVERLAYS = window.DEFAULT_MODE.DEFAULT_OVERLAYS || {};
 
 
     var τ = 2 * Math.PI;

@@ -29,7 +29,7 @@
      * 기존 "default"를 대신하여 FACTORIES의 Key값을 할당함
      */
 
-    var DEFAULT_OVERLAYS = window.DEFAULT_OVERLAYS || {};
+    var DEFAULT_OVERLAYS = window.DEFAULT_MODE.DEFAULT_OVERLAYS || {};
 
     var view = µ.view();
     var log = µ.log();
@@ -1026,22 +1026,12 @@
         report.status("Initializing...");
 
 
-        var MODE_LABELS = {
-            air: "Atmosphere (Air)",
-            prog: "Ocean Prognostic",
-            diag: "Ocean Diagnostic",
-            ice: "Polar Glaciers",
-            flux: "Climate Flux"
-        };
+
 
         function getSelectedOverlayOptionLabel(param, overlayType) {
-            var selectMap = {
-                air: "#overlay-select_air",
-                prog: "#overlay-select-prog",
-                diag: "#overlay-select-diag",
-                ice: "#overlay-select-ice",
-                flux: "#overlay-select-flux"
-            };
+
+            var selectMap = window.DEFAULT_MODE.SELECT_MAP || {};
+
             var selector = selectMap[param];
             if (!selector) return overlayType || DEFAULT_OVERLAYS[param];
 
@@ -1067,6 +1057,8 @@
 
 
         function updateTopOverlayBanner() {
+
+            var MODE_LABELS = window.DEFAULT_MODE.MODE_LABELS || {};
             var banner = d3.select("#overlay-top-banner");
             if (banner.empty()) return;
 
@@ -1340,91 +1332,59 @@
 
             console.log("선택된 모드:", selectedValue); // "Air" 또는 "Ocean"출력
 
+            var INIT_CONFIG = window.DEFAULT_MODE.INIT_CONFIG || {};
+
             // 2. 값에 따른 시각화 업데이트 로직 수행
             if (selectedValue === "Air") {
                 if (configuration.get("param") !== "air") {
                     stopCurrentAnimation(true);
-                    var air = {
-                        param: "air",
-                        surface: "surface",
-                        level: "level",
-                        overlayType: DEFAULT_OVERLAYS["air"],
-                        date:"current"
-                    }
-                    configuration.save(air);
+                    configuration.save(INIT_CONFIG.air);
                 }
             } else if (selectedValue === "Prog") {
                 if (configuration.get("param") !== "prog") {
                     stopCurrentAnimation(true);
-                    var prog = {
-                        param: "prog",
-                        surface: "surface",
-                        level: "currents",
-                        overlayType: DEFAULT_OVERLAYS["prog"],
-                        date:"current"
-                    };
-                    configuration.save(prog);
+                    configuration.save(INIT_CONFIG.prog);
 
                 }
             } else if (selectedValue === "Diag") {
                 if (configuration.get("param") !== "diag") {
                     stopCurrentAnimation(true);
-                    var diag = {
-                        param: "diag",
-                        surface: "surface",
-                        level: "currents",
-                        overlayType: DEFAULT_OVERLAYS["diag"],
-                        date: "current"
-                    };
-                    configuration.save(diag);
+                    configuration.save(INIT_CONFIG.diag);
                 }
             } else if (selectedValue === "Ice") {
                 if (configuration.get("param") !== "ice") {
                     stopCurrentAnimation(true);
-                    var ice = {
-                        param: "ice",
-                        surface: "surface",
-                        level: "currents",
-                        overlayType: DEFAULT_OVERLAYS["ice"],
-                        date:"current"
-                    };
-                    configuration.save(ice);
+                    configuration.save(INIT_CONFIG.ice);
                 }
             } else if (selectedValue === "Flux") {
                 if (configuration.get("param") !== "flux") {
                     stopCurrentAnimation(true);
-                    var flux = {
-                        param: "flux",
-                        surface: "surface",
-                        level: "currents",
-                        overlayType: DEFAULT_OVERLAYS["flux"],
-                        date:"current"
-                    };
-                    configuration.save(flux);
+                    configuration.save(INIT_CONFIG.flux);
                 }
             }
 
         });
 
+        var SELECT_VALUE = window.DEFAULT_MODE.SELECT_VALUE || {};
         // Keep mode-select synced with configuration.get("param")
         configuration.on("change:param", function(x, param) {
             var selectNode = d3.select("#mode-select").node();
             if (selectNode) {
                 if(param === "air" ){
                     selectNode.value = "Air";
-                    d3.select("#overlay-select-air").node().value = "AirCurrents";
+                    d3.select("#overlay-select-air").node().value = SELECT_VALUE.air;
                 }else if(param === "prog" ){
                     selectNode.value = "Prog";
-                    d3.select("#overlay-select-prog").node().value = "ProgCurrents";
+                    d3.select("#overlay-select-prog").node().value = SELECT_VALUE.prog;
                 }else if(param === "diag" ){
                     selectNode.value = "Diag";
-                    d3.select("#overlay-select-diag").node().value = "DiagCurrents";
+                    d3.select("#overlay-select-diag").node().value = SELECT_VALUE.diag;
                 }else if(param === "ice" ){
                     selectNode.value = "Ice";
-                    d3.select("#overlay-select-ice").node().value = "IceCurrents";
+                    d3.select("#overlay-select-ice").node().value = SELECT_VALUE.ice;
                 }else if(param === "flux" ){
                     selectNode.value = "Flux";
-                    d3.select("#overlay-select-flux").node().value = "FluxCurrents";
+                    d3.select("#overlay-select-flux").node().value = SELECT_VALUE.flux;
                 }
             }
         });
