@@ -2,6 +2,13 @@ var products = function() {
     "use strict";
     var ENDPOINT = "http://192.168.55.6:7788/earth/env";
 
+    function stepToDate(date, step) {
+        var offset = Math.abs(step) === 10 ? (step < 0 ? -24 : 24) : step * 3;
+        var adjusted = new Date(date);
+        adjusted.setHours(adjusted.getHours() + offset);
+        return adjusted;
+    }
+
     function buildProduct(overrides) {
         return _.extend({
             guide: {
@@ -12,7 +19,7 @@ var products = function() {
             paths: [],
             date: null,
             navigate: function(step) {
-                return gfsStep(this.date, step);
+                return stepToDate(this.date, step);
             },
             load: function(cancel) {
                 var me = this;
@@ -24,8 +31,6 @@ var products = function() {
     }
 
     function earthDataServiceUrl(attr, type){
-
-
         var mode =   attr.param ;
         var stamp, level, surface , url, prefix;
 
@@ -45,7 +50,7 @@ var products = function() {
         }
     }
 
-    function gfsDate(attr) {
+    function getDate(attr) {
         if (attr.date === "current") {
             // Construct the date from the current time, rounding down to the nearest three-hour block.
             var now = new Date(Date.now()), hour = Math.floor(now.getUTCHours() / 3);
@@ -55,25 +60,9 @@ var products = function() {
         return new Date(Date.UTC(+parts[0], parts[1] - 1, +parts[2], +attr.hour.substring(0, 2)));
     }
 
-    function gfsStep(date, step) {
-        var offset = Math.abs(step) === 10 ? (step < 0 ? -24 : 24) : step * 3;
-        var adjusted = new Date(date);
-        adjusted.setHours(adjusted.getHours() + offset);
-        return adjusted;
-    }
-
     function describeSurface(attr) {
-        return attr.surface === "surface" ? "Surface" : µ.capitalize(attr.level);
-    }
-
-    function localize(table) {
-        return function(langCode) {
-            var result = {};
-            _.each(table, function(value, key) {
-                result[key] = value[langCode] || value.en || value;
-            });
-            return result;
-        }
+        var strSurface = attr.surface === "surface" ? attr.surface : attr.level;
+        return µ.capitalize(strSurface);
     }
 
     function bilinearInterpolateScalar(x, y, g00, g10, g01, g11) {
@@ -176,9 +165,8 @@ var products = function() {
     window.productFactoryContext = {
         buildProduct: buildProduct,
         earthDataServiceUrl: earthDataServiceUrl,
-        gfsDate: gfsDate,
+        getDate: getDate,
         describeSurface: describeSurface,
-        localize: localize,
         bilinearInterpolateVector: bilinearInterpolateVector,
         bilinearInterpolateScalar: bilinearInterpolateScalar
     };

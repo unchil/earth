@@ -917,11 +917,9 @@
         showDate(grids);
         var description = "", center = "";
         if (grids) {
-            var langCode = d3.select("body").attr("data-lang") || "en";
-            var pd = grids.primaryGrid.description(langCode), od = grids.overlayGrid.description(langCode);
+            var pd = grids.primaryGrid.description, od = grids.overlayGrid.description;
             description = od.name + od.qualifier;
             if (grids.primaryGrid !== grids.overlayGrid) {
-                // Combine both grid descriptions together with a " + " if their qualifiers are the same.
                 description = (pd.qualifier === od.qualifier ? pd.name : pd.name + pd.qualifier) + " + " + description;
             }
             center = grids.overlayGrid.source;
