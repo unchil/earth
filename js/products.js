@@ -41,11 +41,8 @@ var products = function() {
             url = `${ENDPOINT}?time=${stamp}&mode=${mode}&type=${type}&surface=${surface}&level=${level}`;
             return url;
         }else{
-            prefix = µ.ymdRedelimit(attr.date, "/", "", attr.param);
-            stamp = attr.date === "current" ? "current" : prefix + attr.hour.slice(0, 2);
-            surface = "surface";
-            level = "level";
-            url = `${ENDPOINT}?time=${stamp}&mode=${mode}&type=${type}&surface=${surface}&level=${level}`;
+            stamp = attr.date === "current" ? "current" : attr.date.replaceAll("/", "") + attr.hour.slice(0, 2);
+            url = `${ENDPOINT}?time=${stamp}&mode=${mode}&type=${type}&surface=surface&level=level`;
             return url;
         }
     }
@@ -62,7 +59,7 @@ var products = function() {
 
     function describeSurface(attr) {
         var strSurface = attr.surface === "surface" ? attr.surface : attr.level;
-        return µ.capitalize(strSurface);
+        return strSurface.charAt(0).toUpperCase() + strSurface.substr(1);
     }
 
     function bilinearInterpolateScalar(x, y, g00, g10, g01, g11) {
@@ -112,8 +109,13 @@ var products = function() {
             grid[j] = row;
         }
 
+        function floorMod(a, n) {
+            var f = a - n * Math.floor(a / n);
+            return f === n ? 0 : f;
+        }
+
         function interpolate(λ, φ) {
-            var i = µ.floorMod(λ - λ0, 360) / Δλ;  // calculate longitude index in wrapped range [0, 360)
+            var i = floorMod(λ - λ0, 360) / Δλ;  // calculate longitude index in wrapped range [0, 360)
             var j = (φ0 - φ) / Δφ;                 // calculate latitude index in direction +90 to -90
 
             //         1      2           After converting λ and φ to fractional grid indexes i and j, we find the
@@ -155,7 +157,7 @@ var products = function() {
                 for (var j = 0; j < nj; j++) {
                     var row = grid[j] || [];
                     for (var i = 0; i < ni; i++) {
-                        cb(µ.floorMod(180 + λ0 + i * Δλ, 360) - 180, φ0 - j * Δφ, row[i]);
+                        cb(floorMod(180 + λ0 + i * Δλ, 360) - 180, φ0 - j * Δφ, row[i]);
                     }
                 }
             }

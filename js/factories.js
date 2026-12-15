@@ -309,9 +309,7 @@ var FACTORIES = window.FACTORIES = (function () {
                             header: record.header,
                             interpolate: context.bilinearInterpolateScalar,
                             data: function(i) {
-                                //data(i)에서 육지/마스크(null, undefined, NaN 등 유효하지 않은 값)를 null로 걸러내야 주변 유효 값과 섞여 육지 경계나 마스크 영역에 잘못된 보간 값이 생기는 것을 막을 수 있습니다.
                                 return data[i];
-                                //return µ.isValue(data[i]) ? data[i] : 0.0;
                             }
                         }
                     },
