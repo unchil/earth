@@ -49,7 +49,59 @@
     import { GeoJsonLayer } from '@deck.gl/layers';
     import { Model, Geometry } from '@luma.gl/engine';
 
-    const WIND_DATA_URL = '/data/test/2026-12-17T131951.200.txt';
+    const WIND_DATA_URL = '/data/test/prog_currents.txt';
+
+    // --- 데이터 종류('wind' | 'current')별 설정 프리셋 ---
+    const FLOW_PRESETS = {
+        wind: {
+            typeId: 0.0,
+            uParamNames: ['U component', 'u-component'],
+            vParamNames: ['V component', 'v-component'],
+            particleCount: 300000,
+            trailSegments: 2,
+            speedFactor: 0.03,
+            trailStep: 2.0,
+            cycleDuration: 6.0,
+            trailWidth: 2.0,
+            opacity: 0.75,
+            // [t1, t2, t3, t4] (m/s)
+            speedThresholds: [5.0, 10.0, 15.0, 22.0],
+            // [alphaMin, alphaMax]
+            alphaRange: [0.08, 1.0],
+            minDiscardAlpha: 0.01
+        },
+        current: {
+            typeId: 1.0,
+            uParamNames: ['eastward_sea_water_velocity', 'U component'],
+            vParamNames: ['northward_sea_water_velocity', 'V component'],
+            particleCount: 3000000,
+            trailSegments: 1,
+            speedFactor: 0.5,
+            trailStep: 1.0,
+            cycleDuration: 3.0,
+            trailWidth: 3.0,
+            opacity: 0.9,
+            // 해류 유속(m/s) 기준 구간
+            speedThresholds: [0.05, 0.2, 0.5, 1.0],
+            alphaRange: [0.25, 1.0],
+            minDiscardAlpha: 0.002
+        }
+    };
+
+    function resolveFlowType(dataUrl, gribJson = [], explicitType = null) {
+        if (explicitType === 'wind' || explicitType === 'current') {
+            return explicitType;
+        }
+        const lowerUrl = (dataUrl || '').toLowerCase();
+        if (lowerUrl.includes('current')) {
+            return 'current';
+        }
+        const hasCurrentParam = Array.isArray(gribJson) && gribJson.some((d) => {
+            const p = (d.header?.parameterName || '').toLowerCase();
+            return p.includes('sea_water_velocity') || p.includes('current');
+        });
+        return hasCurrentParam ? 'current' : 'wind';
+    }
 
     // --- Graticule 생성 ---
     function createGraticuleGeoJson(step = 10, sampleStep = 5) {
@@ -81,17 +133,33 @@
         return { type: 'FeatureCollection', features };
     }
 
-    // --- GRIB2-JSON -> Float32 RGBA 바람 텍스처 데이터 변환 ---
-    function buildWindTexturePayload(gribJson) {
-        const uComp = gribJson.find(d => d.header?.parameterName?.includes('U component'));
-        const vComp = gribJson.find(d => d.header?.parameterName?.includes('V component'));
-        /*
-        const uComp = gribJson.find(d => d.header?.parameterName?.includes('eastward_sea_water_velocity'));
-        const vComp = gribJson.find(d => d.header?.parameterName?.includes('northward_sea_water_velocity'));
-         */
-        const header = (uComp || vComp).header;
-        const { nx, ny, lo1, la1, dx, dy } = header;
+    function findComponent(gribJson, candidates) {
+        for (const key of candidates) {
+            const lowerKey = key.toLowerCase();
+            const found = gribJson.find((d) => (d.header?.parameterName || '').toLowerCase().includes(lowerKey));
+            if (found) return found;
+        }
+        return null;
+    }
 
+    // --- GRIB2-JSON / 해류 JSON -> Float32 RGBA 텍스처 데이터 변환 ---
+    function buildWindTexturePayload(gribJson, flowType = 'wind') {
+        const preset = FLOW_PRESETS[flowType] || FLOW_PRESETS.wind;
+        const fallbackPreset = flowType === 'current' ? FLOW_PRESETS.wind : FLOW_PRESETS.current;
+
+        const uComp =
+            findComponent(gribJson, preset.uParamNames) ||
+            findComponent(gribJson, fallbackPreset.uParamNames);
+        const vComp =
+            findComponent(gribJson, preset.vParamNames) ||
+            findComponent(gribJson, fallbackPreset.vParamNames);
+
+        const header = (uComp || vComp)?.header;
+        if (!header) {
+            throw new Error('유효한 U/V 속도 성분의 header를 찾을 수 없습니다.');
+        }
+
+        const { nx, ny, lo1, la1, dx, dy } = header;
         const uData = uComp ? uComp.data : new Float32Array(nx * ny);
         const vData = vComp ? vComp.data : new Float32Array(nx * ny);
 
@@ -103,8 +171,10 @@
                 const dstRow = ny - 1 - j;
                 const dstIdx = (dstRow * nx + i) * 4;
 
-                const u = uData[srcIdx] ?? 0;
-                const v = vData[srcIdx] ?? 0;
+                const rawU = uData[srcIdx];
+                const rawV = vData[srcIdx];
+                const u = Number.isFinite(rawU) ? rawU : 0;
+                const v = Number.isFinite(rawV) ? rawV : 0;
                 const speed = Math.hypot(u, v);
 
                 rgba[dstIdx] = u;
@@ -115,6 +185,7 @@
         }
 
         return {
+            flowType,
             width: nx,
             height: ny,
             lo1,
@@ -137,6 +208,10 @@
                 float uCycleDuration;
                 float uTrailWidth;
                 float uOpacity;
+                float uDataType;
+                vec4 uSpeedThresholds;
+                vec2 uAlphaRange;
+                float uMinDiscardAlpha;
             } particleTrail;
         `,
         fs: `
@@ -148,6 +223,10 @@
                 float uCycleDuration;
                 float uTrailWidth;
                 float uOpacity;
+                float uDataType;
+                vec4 uSpeedThresholds;
+                vec2 uAlphaRange;
+                float uMinDiscardAlpha;
             } particleTrail;
         `,
         uniformTypes: {
@@ -157,7 +236,11 @@
             uTrailStep: 'f32',
             uCycleDuration: 'f32',
             uTrailWidth: 'f32',
-            uOpacity: 'f32'
+            uOpacity: 'f32',
+            uDataType: 'f32',
+            uSpeedThresholds: 'vec4<f32>',
+            uAlphaRange: 'vec2<f32>',
+            uMinDiscardAlpha: 'f32'
         }
     };
 
@@ -216,13 +299,50 @@
         return vec2(baseLonLat.x + dLon, clamp(baseLonLat.y + dLat, -86.0, 86.0));
     }
 
-    // 풍속 컬러 팔레트
-    vec3 speedToRgb(float speed) {
-        if (speed < 5.0)  return vec3(0.35, 0.55, 0.82);
-        if (speed < 10.0) return vec3(0.39, 0.76, 0.86);
-        if (speed < 15.0) return vec3(0.47, 0.88, 0.75);
-        if (speed < 22.0) return vec3(0.69, 0.94, 0.61);
+    // 바람 컬러 팔레트
+    vec3 speedToRgbWind(float speed) {
+        vec4 th = particleTrail.uSpeedThresholds;
+        if (speed < th.x) return vec3(0.35, 0.55, 0.82);
+        if (speed < th.y) return vec3(0.39, 0.76, 0.86);
+        if (speed < th.z) return vec3(0.47, 0.88, 0.75);
+        if (speed < th.w) return vec3(0.69, 0.94, 0.61);
         return vec3(0.92, 1.00, 0.71);
+    }
+
+    // 해류 컬러 팔레트
+    vec3 speedToRgbCurrent(float speed) {
+        vec4 th = particleTrail.uSpeedThresholds;
+        if (speed < th.x) return vec3(0.15, 0.35, 0.75);
+        if (speed < th.y) return vec3(0.20, 0.65, 0.85);
+        if (speed < th.z) return vec3(0.35, 0.88, 0.75);
+        if (speed < th.w) return vec3(0.69, 0.94, 0.61);
+        return vec3(0.92, 1.00, 0.71);
+    }
+
+    vec3 speedToRgb(float speed) {
+        if (particleTrail.uDataType > 0.5) {
+            return speedToRgbCurrent(speed);
+        }
+        return speedToRgbWind(speed);
+    }
+
+    float computeBandAlpha(float speed) {
+        vec4 th = particleTrail.uSpeedThresholds;
+        float aMin = particleTrail.uAlphaRange.x;
+        float aMax = particleTrail.uAlphaRange.y;
+
+        if (particleTrail.uDataType > 0.5) {
+            // 해류: 낮은 유속에서도 식별 가능하도록 부드럽게 보간
+            float t = smoothstep(0.0, th.w, speed);
+            return mix(aMin, aMax, t);
+        }
+
+        // 바람: 기존 구간별 알파 가중치
+        if (speed < th.x) return aMin;
+        if (speed < th.y) return mix(aMin, aMax, 0.30);
+        if (speed < th.z) return mix(aMin, aMax, 0.82);
+        if (speed >= th.w) return min(1.15, aMax * 1.15);
+        return aMax;
     }
 
     void main() {
@@ -239,17 +359,7 @@
         vec2 headUv = sampleWind(advectLonLat(aParticleSeed.xy, localPhase, aParticleSeed.w));
         float speed = length(headUv);
 
-        float bandAlpha = 1.0;
-        if (speed < 5.0) {
-            bandAlpha = 0.08;
-        } else if (speed < 10.0) {
-            bandAlpha = 0.35;
-        } else if (speed < 15.0) {
-            bandAlpha = 0.85;
-        } else if (speed >= 22.0) {
-            bandAlpha = 1.15;
-        }
-
+        float bandAlpha = computeBandAlpha(speed);
         float trailFade = pow(1.0 - mix(0.0, aSegmentT, aQuad.y), 1.2);
 
         vec3 worldPos = vec3(lonLat.x, lonLat.y, 1500.0);
@@ -278,7 +388,7 @@
     out vec4 fragColor;
 
     void main() {
-        if (vColor.a < 0.01) discard;
+        if (vColor.a < particleTrail.uMinDiscardAlpha) discard;
         fragColor = vColor;
     }
     `;
@@ -287,6 +397,7 @@
     class ParticleTrailGlobeLayer extends Layer {
         static layerName = 'ParticleTrailGlobeLayer';
         static defaultProps = {
+            flowType: { type: 'string', value: 'wind' },
             windTextureData: { type: 'object', value: null, compare: true },
             particleCount: { type: 'number', value: 12000, min: 100, max: 300000 },
             trailSegments: { type: 'number', value: 40, min: 2, max: 200 },
@@ -295,7 +406,10 @@
             trailStep: { type: 'number', value: 0.15 },
             cycleDuration: { type: 'number', value: 4.5 },
             trailWidth: { type: 'number', value: 1.2 },
-            opacity: { type: 'number', value: 0.75 }
+            opacity: { type: 'number', value: 0.75 },
+            speedThresholds: { type: 'array', value: [5.0, 10.0, 15.0, 22.0] },
+            alphaRange: { type: 'array', value: [0.08, 1.0] },
+            minDiscardAlpha: { type: 'number', value: 0.01 }
         };
 
         getShaders() {
@@ -318,27 +432,35 @@
             return [window.innerWidth || 1, window.innerHeight || 1];
         }
 
+        getPreset(props = this.props) {
+            const key = props.flowType === 'current' ? 'current' : 'wind';
+            return FLOW_PRESETS[key];
+        }
+
         syncShaderUniforms(props = this.props) {
             const { model } = this.state;
             if (!model) return;
+
+            const preset = this.getPreset(props);
 
             model.shaderInputs.setProps({
                 particleTrail: {
                     uViewportSize: this.getViewportSize(),
                     uTime: props.time,
-                    uSpeedFactor: props.speedFactor,
-                    uTrailStep: props.trailStep,
-                    uCycleDuration: props.cycleDuration,
-                    uTrailWidth: props.trailWidth,
-                    uOpacity: props.opacity
+                    uSpeedFactor: props.speedFactor ?? preset.speedFactor,
+                    uTrailStep: props.trailStep ?? preset.trailStep,
+                    uCycleDuration: props.cycleDuration ?? preset.cycleDuration,
+                    uTrailWidth: props.trailWidth ?? preset.trailWidth,
+                    uOpacity: props.opacity ?? preset.opacity,
+                    uDataType: preset.typeId,
+                    uSpeedThresholds: props.speedThresholds ?? preset.speedThresholds,
+                    uAlphaRange: props.alphaRange ?? preset.alphaRange,
+                    uMinDiscardAlpha: props.minDiscardAlpha ?? preset.minDiscardAlpha
                 }
             });
         }
 
-        initializeState() {
-            const { device } = this.context;
-            const { particleCount, trailSegments } = this.props;
-
+        buildGeometry(particleCount, trailSegments) {
             const segmentCount = particleCount * trailSegments;
             const vertexCount = segmentCount * 6;
 
@@ -378,7 +500,7 @@
                 }
             }
 
-            const geometry = new Geometry({
+            return new Geometry({
                 topology: 'triangle-list',
                 vertexCount,
                 attributes: {
@@ -387,6 +509,13 @@
                     aSegmentT: { value: segTAttr, size: 1 }
                 }
             });
+        }
+
+        initializeState() {
+            const { device } = this.context;
+            const { particleCount, trailSegments } = this.props;
+
+            const geometry = this.buildGeometry(particleCount, trailSegments);
 
             const model = new Model(device, {
                 id: `${this.id}-model`,
@@ -403,13 +532,32 @@
                 }
             });
 
-            this.setState({ model, windTexture: null });
+            this.setState({
+                model,
+                windTexture: null,
+                geoParticleCount: particleCount,
+                geoTrailSegments: trailSegments
+            });
         }
 
         updateState({ props, oldProps, changeFlags }) {
             super.updateState({ props, oldProps, changeFlags });
             const { device } = this.context;
             const { model } = this.state;
+
+            if (
+                props.particleCount !== this.state.geoParticleCount ||
+                props.trailSegments !== this.state.geoTrailSegments
+            ) {
+                const nextGeometry = this.buildGeometry(props.particleCount, props.trailSegments);
+                const oldGeometry = model.geometry;
+                model.setGeometry(nextGeometry);
+                oldGeometry?.destroy?.();
+                this.setState({
+                    geoParticleCount: props.particleCount,
+                    geoTrailSegments: props.trailSegments
+                });
+            }
 
             if (props.windTextureData && props.windTextureData !== oldProps.windTextureData) {
                 if (this.state.windTexture) {
@@ -531,11 +679,14 @@
         layers: baseLayers
     });
 
-    // --- 바람 데이터 로드 및 셰이더 타임 루프 ---
-    async function initWindGlobe() {
-        const res = await fetch(WIND_DATA_URL);
+    // --- 데이터 로드 및 셰이더 타임 루프 ---
+    async function initWindGlobe(dataUrl = WIND_DATA_URL, explicitFlowType = 'current') {
+        const res = await fetch(dataUrl);
         const gribJson = await res.json();
-        const windTextureData = buildWindTexturePayload(gribJson);
+
+        const flowType = resolveFlowType(dataUrl, gribJson, explicitFlowType);
+        const preset = FLOW_PRESETS[flowType];
+        const windTextureData = buildWindTexturePayload(gribJson, flowType);
 
         const startTime = performance.now();
 
@@ -543,16 +694,20 @@
             const elapsedSec = (now - startTime) * 0.001;
 
             const particleLayer = new ParticleTrailGlobeLayer({
-                id: 'wind-particle-trail-layer',
+                id: `${flowType}-particle-trail-layer`,
+                flowType,
                 windTextureData,
-                particleCount: 200000,
-                trailSegments: 2,
+                particleCount: preset.particleCount,
+                trailSegments: preset.trailSegments,
                 time: elapsedSec,
-                speedFactor: 0.08,
-                trailStep: 0.65,
-                cycleDuration: 6.0,
-                trailWidth: 2.0,
-                opacity: 0.75
+                speedFactor: preset.speedFactor,
+                trailStep: preset.trailStep,
+                cycleDuration: preset.cycleDuration,
+                trailWidth: preset.trailWidth,
+                opacity: preset.opacity,
+                speedThresholds: preset.speedThresholds,
+                alphaRange: preset.alphaRange,
+                minDiscardAlpha: preset.minDiscardAlpha
             });
 
             deckInstance.setProps({
@@ -565,7 +720,7 @@
         requestAnimationFrame(renderFrame);
     }
 
-    initWindGlobe().catch(err => console.error('바람 데이터 로드 실패:', err));
+    initWindGlobe().catch(err => console.error('유동 데이터 로드 실패:', err));
 </script>
 </body>
 </html>
