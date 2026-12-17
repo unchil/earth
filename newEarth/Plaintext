@@ -1,0 +1,6 @@
+├── index.html                # HTML 마크업, 스타일, importmap, app.js 진입점
+├── app.js                    # Deck 초기화, 데이터 fetch, 애니메이션 프레임 루프
+├── flow-config.js            # FLOW_PRESETS, 데이터 타입 판별, GRIB/해류 -> Float32 RGBA 변환
+├── luma-particle-config.js   # luma.gl 설정(파이프라인/텍스처/지오메트리), Uniforms, GLSL 셰이더
+├── particle-trail-layer.js   # ParticleTrailGlobeLayer 클래스
+└── base-layers.js            # Graticule 생성 및 기본 정적 GeoJsonLayer 모음
