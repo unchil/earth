@@ -86,11 +86,11 @@ export const FLOW_PRESETS = {
             style: 'pulse'
         },
         particleCount: 3000000,
-        trailSegments: 1,
-        speedFactor: 0.05, //0.05~0.10
-        trailStep: 0.5,
-        cycleDuration: 3.0,
-        trailWidth: 3.0,
+        trailSegments: 2,
+        speedFactor: 0.03,
+        trailStep: 2.0,
+        cycleDuration: 6.0,
+        trailWidth: 2.0,
         opacity: 0.9,
         speedThresholds: [0.15, 0.45, 0.9, 1.5],
         alphaRange: [0.25, 1.0],
@@ -130,12 +130,12 @@ export const FLOW_PRESETS = {
             maxIntensity: 0.9,
             style: 'arrow'
         },
-        particleCount: 2000000,
-        trailSegments: 1,
-        speedFactor: 0.06,
-        trailStep: 1.0,
-        cycleDuration: 3.0,
-        trailWidth: 3.0,
+        particleCount: 3000000,
+        trailSegments: 2,
+        speedFactor: 0.03,
+        trailStep: 2.0,
+        cycleDuration: 6.0,
+        trailWidth: 2.0,
         opacity: 0.9,
         speedThresholds: [0.1, 0.3, 0.6, 1.0],
         alphaRange: [0.25, 1.0],
@@ -227,7 +227,7 @@ export const SCALAR_PRESETS = {
                 [328.0,  [135, 20, 75]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     air_relative_humidity: {
         id: 'air_relative_humidity',
@@ -253,7 +253,7 @@ export const SCALAR_PRESETS = {
                 [100, [75, 35, 165]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     prog_sea_surface_temperature: {
         id: 'prog_sea_surface_temperature',
@@ -281,7 +281,7 @@ export const SCALAR_PRESETS = {
                 [35.0,  [135, 20, 75]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     prog_sea_surface_salinity: {
         id: 'prog_sea_surface_salinity',
@@ -307,7 +307,7 @@ export const SCALAR_PRESETS = {
                 [45, [215, 45, 95]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     prog_baa: {
         id: 'prog_baa',
@@ -333,7 +333,7 @@ export const SCALAR_PRESETS = {
                 [7, [105, 15, 70]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
 
     diag_sea_surface_elevation: {
@@ -360,7 +360,7 @@ export const SCALAR_PRESETS = {
                 [1.5,  [185, 25, 75]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     diag_surface_boundary_layer_thickness: {
         id: 'diag_surface_boundary_layer_thickness',
@@ -385,7 +385,7 @@ export const SCALAR_PRESETS = {
                 [300, [195, 30, 75]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     diag_ocean_mixed_layer_thickness: {
         id: 'diag_ocean_mixed_layer_thickness',
@@ -410,7 +410,7 @@ export const SCALAR_PRESETS = {
                 [300, [195, 30, 75]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
 
     flux_slhtf: {
@@ -436,7 +436,7 @@ export const SCALAR_PRESETS = {
                 [450,  [210, 35, 70]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     flux_ishf: {
         id: 'flux_ishf',
@@ -461,7 +461,7 @@ export const SCALAR_PRESETS = {
                 [350,  [210, 35, 70]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     flux_siconc: {
         id: 'flux_siconc',
@@ -485,7 +485,7 @@ export const SCALAR_PRESETS = {
                 [1.0,  [245, 250, 255]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     },
     flux_sithick: {
         id: 'flux_sithick',
@@ -509,7 +509,7 @@ export const SCALAR_PRESETS = {
                 [3.0, [245, 250, 255]]
             ]
         },
-        opacity: 0.25
+        opacity: 0.35
     }
 };
 
