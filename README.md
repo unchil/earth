@@ -1,9 +1,8 @@
 # earth
 
 ### Project Origin & Configuration Note
-***"earth" can be found on GitHub at https://github.com/cambecc/earth. This is a copied project.***  
 ***"earth" is a project to visualize global weather and ocean conditions.***
-**A customized instance of "earth" is available at https://earth.nullschool.net/.**
+**"earth" is available at https://earth.nullschool.net/.**
 
 ---
 
@@ -13,7 +12,7 @@
 
 
 ### Topology file currently in use
-***[earth-topo](https://github.com/unchil/earth/tree/main/topo/earth-topo.json)***
+***[earth-topo](https://github.com/unchil/earth/tree/main/topo/)***
 
 ## About the Data
 
@@ -65,17 +64,8 @@ Diagnostic ocean circulation and vertical layer structure at surface.
 | **BoundaryLayerThickness** | Sea surface boundary layer thickness | `m` | `0` to `300 m` |
 | **MixedLayerThickness** | Sea mixed layer thickness | `m` | `0` to `300 m` |
 
-#### 4. Polar Glaciers (`ice`)
-Sea ice drift and physical ice properties at surface.
 
-| Overlay | Description | Units | Color Scale Bounds |
-|:---|:---|:---|:---|
-| **Ice** | Sea ice drift vector speed and direction | `m/s`, `km/h`, `kn`, `mph` | `0` to `1.5 m/s` |
-| **Temperature** | Sea ice temperature | `°C`, `°F`, `K` | `-40` to `0 °C` |
-| **Coverage** | Sea ice concentration / coverage fraction | — | `0` to `1` |
-| **Thickness** | Sea ice thickness | `m` | `0` to `2 m` |
-
-#### 5. Surface Fluxes (`flux` / `cfs`)
+#### 4. Surface Fluxes (`flux` / `cfs`)
 Surface energy exchange and momentum flux overlays sourced from NOAA CFS (Climate Forecast System).
 
 | Overlay | Description | Units | Color Scale Bounds |
@@ -83,7 +73,8 @@ Surface energy exchange and momentum flux overlays sourced from NOAA CFS (Climat
 | **Latent Heat Flux** | Surface latent heat net flux (`LHTFL`, evaporation/condensation energy transfer) | `W/m²` | `-500` to `500 W/m²` |
 | **Sensible Heat Flux** | Surface sensible heat net flux (`SHTFL`, conduction/convection heat exchange) | `W/m²` | `-200` to `500 W/m²` |
 | **Momentum Flux / Wind Stress** | Surface zonal and meridional momentum flux / wind stress vector (`UFLX`, `VFLX`) | `N/m²`, `Pa` | `0` to `1.5 N/m²` |
-
+| **Coverage** | Sea ice concentration / coverage fraction | — | `0` to `1` |
+| **Thickness** | Sea ice thickness | `m` | `0` to `2 m` |
 ---
 
 ### Pressure Levels
