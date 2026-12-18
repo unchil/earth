@@ -1,6 +1,6 @@
 import { Layer, project32 } from '@deck.gl/core';
 import { Model, Geometry } from '@luma.gl/engine';
-import { FLOW_PRESETS } from './flow-config.js';
+import { getFlowPreset, buildScaleLutTextureData } from './flow-config.js';
 import {
     LUMA_PARTICLE_CONFIG,
     particleUniforms,
@@ -13,7 +13,7 @@ export class ParticleTrailGlobeLayer extends Layer {
     static defaultProps = {
         flowType: { type: 'string', value: 'air' },
         windTextureData: { type: 'object', value: null, compare: true },
-        particleCount: { type: 'number', value: 12000, min: 100, max: 300000 },
+        particleCount: { type: 'number', value: 12000, min: 100, max: 3000000 },
         trailSegments: { type: 'number', value: 40, min: 2, max: 200 },
         time: { type: 'number', value: 0 },
         speedFactor: { type: 'number', value: 0.15 },
@@ -47,8 +47,34 @@ export class ParticleTrailGlobeLayer extends Layer {
     }
 
     getPreset(props = this.props) {
-        const key = props.flowType === 'prog' ? 'prog' : 'air';
-        return FLOW_PRESETS[key];
+        return getFlowPreset(props.flowType);
+    }
+
+    syncColorLutTexture(props = this.props) {
+        const { device } = this.context;
+        const { model, colorLutTexture, activeLutFlowType } = this.state;
+        if (!device || !model) return;
+
+        const targetFlowType = props.flowType || 'air';
+        if (colorLutTexture && activeLutFlowType === targetFlowType) return;
+
+        colorLutTexture?.destroy?.();
+        const lutPayload = buildScaleLutTextureData(targetFlowType, 256);
+        const { format, sampler } = LUMA_PARTICLE_CONFIG.colorLutTexture;
+
+        const nextLutTexture = device.createTexture({
+            data: lutPayload.data,
+            width: lutPayload.width,
+            height: lutPayload.height,
+            format,
+            sampler
+        });
+
+        model.setBindings({ uColorLut: nextLutTexture });
+        this.setState({
+            colorLutTexture: nextLutTexture,
+            activeLutFlowType: targetFlowType
+        });
     }
 
     syncShaderUniforms(props = this.props) {
@@ -66,7 +92,11 @@ export class ParticleTrailGlobeLayer extends Layer {
                 uCycleDuration: props.cycleDuration ?? preset.cycleDuration,
                 uTrailWidth: props.trailWidth ?? preset.trailWidth,
                 uOpacity: props.opacity ?? preset.opacity,
-                uDataType: preset.typeId,
+                uDataType: preset.dataTypeCode,
+                uStyleCode: preset.styleCode,
+                uVelocityScale: preset.particles?.velocityScale ?? (1 / 60000),
+                uMaxIntensity: preset.particles?.maxIntensity ?? 17,
+                uScaleBounds: preset.scale?.bounds ?? [0, 1],
                 uSpeedThresholds: props.speedThresholds ?? preset.speedThresholds,
                 uAlphaRange: props.alphaRange ?? preset.alphaRange,
                 uMinDiscardAlpha: props.minDiscardAlpha ?? preset.minDiscardAlpha
@@ -138,9 +168,13 @@ export class ParticleTrailGlobeLayer extends Layer {
         this.setState({
             model,
             windTexture: null,
+            colorLutTexture: null,
+            activeLutFlowType: null,
             geoParticleCount: particleCount,
             geoTrailSegments: trailSegments
         });
+
+        this.syncColorLutTexture(this.props);
     }
 
     updateState({ props, oldProps, changeFlags }) {
@@ -179,12 +213,14 @@ export class ParticleTrailGlobeLayer extends Layer {
             this.setState({ windTexture });
         }
 
+        this.syncColorLutTexture(props);
         this.syncShaderUniforms(props);
     }
 
     draw() {
         const { model } = this.state;
         if (!model || !this.state.windTexture) return;
+        this.syncColorLutTexture(this.props);
         this.syncShaderUniforms(this.props);
         model.draw(this.context.renderPass);
     }
@@ -192,6 +228,7 @@ export class ParticleTrailGlobeLayer extends Layer {
     finalizeState() {
         super.finalizeState();
         this.state.windTexture?.destroy();
+        this.state.colorLutTexture?.destroy();
         this.state.model?.destroy();
     }
 }

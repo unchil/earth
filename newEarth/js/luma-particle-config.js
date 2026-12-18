@@ -1,4 +1,3 @@
-// --- luma.gl 파이프라인 / 텍스처 / 지오메트리 기본 설정 ---
 export const LUMA_PARTICLE_CONFIG = {
     modelParameters: {
         depthWriteEnabled: false,
@@ -17,6 +16,15 @@ export const LUMA_PARTICLE_CONFIG = {
             addressModeV: 'clamp-to-edge'
         }
     },
+    colorLutTexture: {
+        format: 'rgba8unorm',
+        sampler: {
+            minFilter: 'linear',
+            magFilter: 'linear',
+            addressModeU: 'clamp-to-edge',
+            addressModeV: 'clamp-to-edge'
+        }
+    },
     geometry: {
         topology: 'triangle-list',
         quadVerts: [
@@ -24,11 +32,10 @@ export const LUMA_PARTICLE_CONFIG = {
             [-1, 0], [1, 1], [-1, 1]
         ],
         latitudeClampFactor: 0.95,
-        speedScaleRange: [0.85, 0.3] // base + random * span
+        speedScaleRange: [0.85, 0.3]
     }
 };
 
-// --- luma.gl v9 Uniform Block 정의 ---
 export const particleUniforms = {
     name: 'particleTrail',
     vs: `
@@ -41,6 +48,10 @@ export const particleUniforms = {
             float uTrailWidth;
             float uOpacity;
             float uDataType;
+            float uStyleCode;
+            float uVelocityScale;
+            float uMaxIntensity;
+            vec2 uScaleBounds;
             vec4 uSpeedThresholds;
             vec2 uAlphaRange;
             float uMinDiscardAlpha;
@@ -56,6 +67,10 @@ export const particleUniforms = {
             float uTrailWidth;
             float uOpacity;
             float uDataType;
+            float uStyleCode;
+            float uVelocityScale;
+            float uMaxIntensity;
+            vec2 uScaleBounds;
             vec4 uSpeedThresholds;
             vec2 uAlphaRange;
             float uMinDiscardAlpha;
@@ -70,19 +85,23 @@ export const particleUniforms = {
         uTrailWidth: 'f32',
         uOpacity: 'f32',
         uDataType: 'f32',
+        uStyleCode: 'f32',
+        uVelocityScale: 'f32',
+        uMaxIntensity: 'f32',
+        uScaleBounds: 'vec2<f32>',
         uSpeedThresholds: 'vec4<f32>',
         uAlphaRange: 'vec2<f32>',
         uMinDiscardAlpha: 'f32'
     }
 };
 
-// --- 커스텀 GLSL 셰이더 (GLSL 3.00 + Bilinear Interpolation) ---
 export const PARTICLE_VS = `#version 300 es
 in vec2 aQuad;           // x: [-1..1] 선 폭 방향, y: [0..1] 세그먼트 시작~끝
 in vec4 aParticleSeed;   // x: initLon, y: initLat, z: phaseOffset, w: speedScale
 in float aSegmentT;      // 0.0 (선두) ~ 1.0 (꼬리 끝)
 
 uniform sampler2D uWindTex;
+uniform sampler2D uColorLut;
 out vec4 vColor;
 
 vec2 fetchWindTexel(int ix, int iy, ivec2 texSize) {
@@ -123,46 +142,39 @@ vec2 sampleWind(vec2 lonLat) {
 vec2 advectLonLat(vec2 baseLonLat, float ageSec, float speedGain) {
     float cosLat = max(0.18, cos(radians(baseLonLat.y)));
     vec2 uv = sampleWind(baseLonLat);
-    float dLon = (uv.x * particleTrail.uSpeedFactor * speedGain * ageSec) / cosLat;
-    float dLat = uv.y * particleTrail.uSpeedFactor * speedGain * ageSec;
+    // velocityScale을 반영해 데이터셋별 이동 스케일을 맞춤
+    float scaleBoost = max(0.05, particleTrail.uVelocityScale * 60000.0);
+    float gain = particleTrail.uSpeedFactor * speedGain * scaleBoost * ageSec;
+    float dLon = (uv.x * gain) / cosLat;
+    float dLat = uv.y * gain;
     return vec2(baseLonLat.x + dLon, clamp(baseLonLat.y + dLat, -86.0, 86.0));
 }
 
-vec3 speedToRgbWind(float speed) {
-    vec4 th = particleTrail.uSpeedThresholds;
-    if (speed < th.x) return vec3(0.35, 0.55, 0.82);
-    if (speed < th.y) return vec3(0.39, 0.76, 0.86);
-    if (speed < th.z) return vec3(0.47, 0.88, 0.75);
-    if (speed < th.w) return vec3(0.69, 0.94, 0.61);
-    return vec3(0.92, 1.00, 0.71);
+vec3 speedToRgbFromBounds(float speed) {
+    float minB = particleTrail.uScaleBounds.x;
+    float maxB = particleTrail.uScaleBounds.y;
+    float span = max(maxB - minB, 0.0001);
+    float norm = clamp((speed - minB) / span, 0.0, 1.0);
+    return texture(uColorLut, vec2(norm, 0.5)).rgb;
 }
 
-vec3 speedToRgbCurrent(float speed) {
-    vec4 th = particleTrail.uSpeedThresholds;
-    if (speed < th.x) return vec3(0.15, 0.35, 0.75);
-    if (speed < th.y) return vec3(0.20, 0.65, 0.85);
-    if (speed < th.z) return vec3(0.35, 0.88, 0.75);
-    if (speed < th.w) return vec3(0.69, 0.94, 0.61);
-    return vec3(0.92, 1.00, 0.71);
-}
-
-vec3 speedToRgb(float speed) {
-    if (particleTrail.uDataType > 0.5) {
-        return speedToRgbCurrent(speed);
-    }
-    return speedToRgbWind(speed);
-}
-
-float computeBandAlpha(float speed) {
-    vec4 th = particleTrail.uSpeedThresholds;
+float computeIntensityAlpha(float speed, float lifeNorm, float segT) {
     float aMin = particleTrail.uAlphaRange.x;
     float aMax = particleTrail.uAlphaRange.y;
+    float maxI = max(particleTrail.uMaxIntensity, 0.0001);
+    float intensityRatio = clamp(speed / maxI, 0.0, 1.0);
 
-    if (particleTrail.uDataType > 0.5) {
-        float t = smoothstep(0.0, th.w, speed);
-        return mix(aMin, aMax, t);
+    // styleCode: 0 = trail, 1 = pulse, 2 = stress
+    if (abs(particleTrail.uStyleCode - 1.0) < 0.25) {
+        float pulseWave = 0.65 + 0.35 * sin(lifeNorm * 12.5663706 - segT * 4.0);
+        return mix(aMin, aMax, intensityRatio) * pulseWave;
+    }
+    if (abs(particleTrail.uStyleCode - 2.0) < 0.25) {
+        float stressBoost = pow(intensityRatio, 0.7);
+        return mix(aMin * 0.7, min(1.15, aMax * 1.15), stressBoost);
     }
 
+    vec4 th = particleTrail.uSpeedThresholds;
     if (speed < th.x) return aMin;
     if (speed < th.y) return mix(aMin, aMax, 0.30);
     if (speed < th.z) return mix(aMin, aMax, 0.82);
@@ -176,22 +188,23 @@ void main() {
     float lifeNorm = localPhase / cycle;
 
     float lifeEnvelope = sin(lifeNorm * 3.14159265);
+    float segT = mix(0.0, aSegmentT, aQuad.y);
 
-    float segOffset = mix(0.0, aSegmentT, aQuad.y) * particleTrail.uTrailStep;
+    float segOffset = segT * particleTrail.uTrailStep;
     float evalAge = max(0.0, localPhase - segOffset);
 
     vec2 lonLat = advectLonLat(aParticleSeed.xy, evalAge, aParticleSeed.w);
     vec2 headUv = sampleWind(advectLonLat(aParticleSeed.xy, localPhase, aParticleSeed.w));
     float speed = length(headUv);
 
-    float bandAlpha = computeBandAlpha(speed);
-    float trailFade = pow(1.0 - mix(0.0, aSegmentT, aQuad.y), 1.2);
+    float bandAlpha = computeIntensityAlpha(speed, lifeNorm, segT);
+    float trailFade = pow(1.0 - segT, 1.2);
 
     vec3 worldPos = vec3(lonLat.x, lonLat.y, 1500.0);
     vec4 commonPos = project_position(vec4(worldPos, 1.0));
 
     vec4 clipPos = project_common_position_to_clipspace(commonPos);
-    float widthScale = mix(1.0, 0.35, mix(0.0, aSegmentT, aQuad.y));
+    float widthScale = mix(1.0, 0.35, segT);
     vec2 pixelOffset = vec2(aQuad.x * particleTrail.uTrailWidth * widthScale * 0.5);
     vec2 viewportSize = max(particleTrail.uViewportSize, vec2(1.0));
     clipPos.xy += (pixelOffset / viewportSize) * clipPos.w * 2.0;
@@ -203,7 +216,7 @@ void main() {
         0.0,
         1.0
     );
-    vColor = vec4(speedToRgb(speed), finalAlpha);
+    vColor = vec4(speedToRgbFromBounds(speed), finalAlpha);
 }
 `;
 

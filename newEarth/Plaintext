@@ -1,6 +1,6 @@
-├── index.html                # HTML 마크업, 스타일, importmap, app.js 진입점
-├── app.js                    # Deck 초기화, 데이터 fetch, 애니메이션 프레임 루프
-├── flow-config.js            # FLOW_PRESETS, 데이터 타입 판별, GRIB/해류 -> Float32 RGBA 변환
-├── luma-particle-config.js   # luma.gl 설정(파이프라인/텍스처/지오메트리), Uniforms, GLSL 셰이더
-├── particle-trail-layer.js   # ParticleTrailGlobeLayer 클래스
-└── base-layers.js            # Graticule 생성 및 기본 정적 GeoJsonLayer 모음
+├── index.html                # 전환 컨트롤 패널(유동 프리셋 + 스칼라 오버레이), 정보/범례 UI
+├── flow-config.js            # FLOW_PRESETS, SCALAR_PRESETS, bounds/stops 색상·범례·LUT 빌더
+├── luma-particle-config.js   # 파티클 luma.gl 셰이더/유니폼/텍스처 설정
+├── particle-trail-layer.js   # 파티클 글로브 레이어 (LUT 텍스처 & particles/scale 반영)
+├── scalar-globe-layer.js     # 스칼라 오버레이 글로브 레이어 (Bilinear + scale LUT 렌더링)
+└── app.js                    # Deck 초기화, 데이터셋/오버레이 상태 전환, 범례 렌더링
