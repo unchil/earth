@@ -49,7 +49,6 @@ vec4 fetchScalarTexel(int ix, int iy, ivec2 texSize) {
     int clampedY = clamp(iy, 0, texSize.y - 1);
     return texelFetch(uScalarTex, ivec2(wrappedX, clampedY), 0);
 }
-
 vec4 sampleScalarBilinear(vec2 lonLat) {
     float lon = mod(lonLat.x, 360.0);
     if (lon < 0.0) lon += 360.0;
@@ -73,17 +72,39 @@ vec4 sampleScalarBilinear(vec2 lonLat) {
     vec4 s01 = fetchScalarTexel(x0, y1, texSize);
     vec4 s11 = fetchScalarTexel(x1, y1, texSize);
 
-    float validMin = min(min(s00.z, s10.z), min(s01.z, s11.z));
-    vec4 bottom = mix(s00, s10, f.x);
-    vec4 top = mix(s01, s11, f.x);
-    vec4 sampled = mix(bottom, top, f.y);
-    sampled.z = validMin;
-    return sampled;
+
+//    float validMin = min(min(s00.z, s10.z), min(s01.z, s11.z));
+//    vec4 bottom = mix(s00, s10, f.x);
+//    vec4 top = mix(s01, s11, f.x);
+//    vec4 sampled = mix(bottom, top, f.y);
+//    sampled.z = validMin;
+//    return sampled;
+
+
+    // 이중선형 가중치
+    float w00 = (1.0 - f.x) * (1.0 - f.y);
+    float w10 = f.x * (1.0 - f.y);
+    float w01 = (1.0 - f.x) * f.y;
+    float w11 = f.x * f.y;
+
+    // 1. 유효한(바다) 텍셀만 가중 평균하여 bounds[0]이 섞이는 색 왜곡 방지
+    float vw00 = w00 * s00.z;
+    float vw10 = w10 * s10.z;
+    float vw01 = w01 * s01.z;
+    float vw11 = w11 * s11.z;
+
+    float validWeightSum = vw00 + vw10 + vw01 + vw11;
+    float value = validWeightSum > 0.0001
+        ? (s00.x * vw00 + s10.x * vw10 + s01.x * vw01 + s11.x * vw11) / validWeightSum
+        : 0.0;
+
+    // 2. 보간된 유효 확률(0.0 ~ 1.0)을 그대로 반환
+    return vec4(value, 0.0, validWeightSum, 1.0);    
 }
 
 void main() {
     vec4 s = sampleScalarBilinear(vLonLat);
-    if (s.z < 0.5 || scalarField.uOpacity <= 0.001) discard;
+    if (s.z < 0.001 || scalarField.uOpacity <= 0.001) discard;
 
     float minB = scalarField.uScaleBounds.x;
     float maxB = scalarField.uScaleBounds.y;
@@ -91,7 +112,11 @@ void main() {
     float norm = clamp((s.x - minB) / span, 0.0, 1.0);
 
     vec3 rgb = texture(uColorLut, vec2(norm, 0.5)).rgb;
-    fragColor = vec4(rgb, scalarField.uOpacity);
+    //fragColor = vec4(rgb, scalarField.uOpacity);
+    // 3. hard discard 대신 smoothstep으로 경계면 페더링(안티앨리어싱) 적용
+    float edgeAlpha = smoothstep(0.15, 0.85, s.z);
+    fragColor = vec4(rgb, scalarField.uOpacity * edgeAlpha);
+
 }
 `;
 
@@ -100,8 +125,8 @@ export class ScalarGlobeLayer extends Layer {
     static defaultProps = {
         overlayType: { type: 'string', value: 'off' },
         scalarTextureData: { type: 'object', value: null, compare: true },
-        lonStep: { type: 'number', value: 2 },
-        latStep: { type: 'number', value: 2 },
+        lonStep: { type: 'number', value: 1 },
+        latStep: { type: 'number', value: 1 },
         altitude: { type: 'number', value: 500 },
         opacity: { type: 'number', value: null }
     };
@@ -114,7 +139,7 @@ export class ScalarGlobeLayer extends Layer {
         };
     }
 
-    buildSphereGrid(lonStep = 2, latStep = 2) {
+    buildSphereGrid(lonStep = 1, latStep = 1) {
         const cols = Math.floor(360 / lonStep);
         const rows = Math.floor(180 / latStep);
         const positions = new Float32Array(cols * rows * 6 * 2);
@@ -198,7 +223,8 @@ export class ScalarGlobeLayer extends Layer {
 
     initializeState() {
         const { device } = this.context;
-        const geometry = this.buildSphereGrid(this.props.lonStep, this.props.latStep);
+        const { lonStep, latStep } = this.props;
+        const geometry = this.buildSphereGrid(lonStep, latStep);
 
         const model = new Model(device, {
             id: `${this.id}-model`,
@@ -219,7 +245,9 @@ export class ScalarGlobeLayer extends Layer {
             model,
             scalarTexture: null,
             colorLutTexture: null,
-            activeOverlayType: null
+            activeOverlayType: null,
+            geoLonStep: lonStep,
+            geoLatStep: latStep
         });
 
         this.syncColorLut(this.props);
@@ -227,13 +255,28 @@ export class ScalarGlobeLayer extends Layer {
     }
 
     updateState({ props, oldProps, changeFlags }) {
-        super.updateState({ props, oldProps, changeFlags });
-        const { device } = this.context;
-        const { model } = this.state;
+        super.updateState({props, oldProps, changeFlags});
+        const {device} = this.context;
+        const {model} = this.state;
+
+        // 줌 레벨 변화로 lonStep / latStep이 바뀌면 지오메트리 재생성
+        if (
+            props.lonStep !== this.state.geoLonStep ||
+            props.latStep !== this.state.geoLatStep
+        ) {
+            const nextGeometry = this.buildSphereGrid(props.lonStep, props.latStep);
+            const oldGeometry = model.geometry;
+            model.setGeometry(nextGeometry);
+            oldGeometry?.destroy?.();
+            this.setState({
+                geoLonStep: props.lonStep,
+                geoLatStep: props.latStep
+            });
+        }
 
         if (props.scalarTextureData && props.scalarTextureData !== oldProps.scalarTextureData) {
             this.state.scalarTexture?.destroy?.();
-            const { width, height, data } = props.scalarTextureData;
+            const {width, height, data} = props.scalarTextureData;
             const scalarTexture = device.createTexture({
                 data,
                 width,
@@ -246,8 +289,8 @@ export class ScalarGlobeLayer extends Layer {
                     addressModeV: 'clamp-to-edge'
                 }
             });
-            model.setBindings({ uScalarTex: scalarTexture });
-            this.setState({ scalarTexture });
+            model.setBindings({uScalarTex: scalarTexture});
+            this.setState({scalarTexture});
         }
 
         this.syncColorLut(props);

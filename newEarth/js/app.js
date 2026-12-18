@@ -90,7 +90,7 @@ export const APP_CONFIG = {
     },
     globe: {
         id: 'globe',
-        resolution: 5
+        resolution: 2 // 기본값 5 -> 2로 상향 (곡면 정밀도 개선)
     },
     initialViewState: {
         longitude: 127.0,
@@ -102,6 +102,8 @@ export const APP_CONFIG = {
 };
 
 
+
+// 1. state에 progress 추가
 const state = {
     flowType: APP_CONFIG.defaultFlowType,
     overlayType: APP_CONFIG.defaultOverlayType,
@@ -110,13 +112,271 @@ const state = {
     scalarUnitIndex: APP_CONFIG.defaultUnitIndex,
     windTextureData: null,
     scalarTextureData: null,
-    clickedCoord: null, // { lon, lat }
+    clickedCoord: null,
+    zoom: APP_CONFIG.initialViewState.zoom,
     rafId: null,
     sessionToken: 0,
-    statusMessage: ''
+    statusMessage: '',
+    progress: {
+        active: false,
+        phase: 'idle', // 'idle' | 'downloading' | 'building' | 'rendering' | 'done' | 'error'
+        label: '',
+        percent: 0,
+        loadedBytes: 0,
+        totalBytes: 0,
+        detail: ''
+    }
 };
 
+const CACHE_TTL_MS = 3 * 60 * 60 * 1000; // 3시간
 
+// URL별 응답 캐시: url -> { expiresAt: number, data: unknown, byteLength: number }
+const urlResponseCache = new Map();
+// 동일 URL 동시 요청 병합: url -> Promise<{ data: unknown, byteLength: number }>
+const inFlightUrlRequests = new Map();
+
+function getCachedUrlEntry(url) {
+    const entry = urlResponseCache.get(url);
+    if (!entry) return null;
+    if (Date.now() >= entry.expiresAt) {
+        urlResponseCache.delete(url);
+        return null;
+    }
+    return entry;
+}
+
+function setCachedUrlEntry(url, data, byteLength = 0) {
+    urlResponseCache.set(url, {
+        data,
+        byteLength,
+        expiresAt: Date.now() + CACHE_TTL_MS
+    });
+}
+
+// 2. Progress 오버레이 렌더링 (DOM이 없으면 자동 생성)
+function ensureProgressElement() {
+    let el = document.getElementById('progress');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'progress';
+        el.className = 'progress-hud';
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+    }
+    return el;
+}
+
+function formatBytes(bytes) {
+    if (!Number.isFinite(bytes) || bytes <= 0) return '';
+    const mb = bytes / (1024 * 1024);
+    return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(bytes / 1024).toFixed(0)} KB`;
+}
+
+export function renderProgress() {
+    const el = ensureProgressElement();
+    const p = state.progress;
+
+    if (!p.active && p.phase !== 'error') {
+        el.classList.remove('is-visible');
+        el.innerHTML = '';
+        return;
+    }
+
+    const clamped = Math.max(0, Math.min(100, Math.round(p.percent)));
+    const sizeText = p.totalBytes > 0
+        ? `${formatBytes(p.loadedBytes)} / ${formatBytes(p.totalBytes)}`
+        : formatBytes(p.loadedBytes);
+
+    el.classList.add('is-visible');
+    el.dataset.phase = p.phase;
+    el.innerHTML = `
+        <div class="progress-row">
+            <span class="progress-phase">${p.label || 'Loading'}</span>
+            <span class="progress-pct">${p.phase === 'error' ? 'ERR' : `${clamped}%`}</span>
+        </div>
+        <div class="progress-track">
+            <div class="progress-fill" style="width:${p.phase === 'error' ? 100 : clamped}%;"></div>
+        </div>
+        <div class="progress-meta">
+            <span>${p.detail || ''}</span>
+            <span>${sizeText}</span>
+        </div>
+    `;
+}
+
+function setProgress(token, patch) {
+    if (token !== undefined && token !== state.sessionToken) return;
+    state.progress = { ...state.progress, ...patch };
+    renderProgress();
+}
+
+// 3. 스트리밍 다운로드 헬퍼
+/*
+async function fetchJsonWithProgress(url, token, label, rangeStart, rangeEnd) {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+    const totalBytes = Number(res.headers.get('content-length')) || 0;
+    if (!res.body) {
+        const gribJson = await res.json();
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: rangeEnd,
+            loadedBytes: totalBytes,
+            totalBytes
+        });
+        return gribJson;
+    }
+
+    const reader = res.body.getReader();
+    const chunks = [];
+    let loadedBytes = 0;
+    let unknownChunkCount = 0;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (token !== state.sessionToken) {
+            reader.cancel().catch(() => {});
+            return null;
+        }
+
+        chunks.push(value);
+        loadedBytes += value.byteLength;
+
+        let ratio;
+        if (totalBytes > 0) {
+            ratio = Math.min(1, loadedBytes / totalBytes);
+        } else {
+            unknownChunkCount += 1;
+            ratio = 1 - Math.exp(-unknownChunkCount / 25);
+        }
+
+        const percent = rangeStart + (rangeEnd - rangeStart) * ratio;
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent,
+            loadedBytes,
+            totalBytes,
+            detail: '데이터 다운로드'
+        });
+    }
+
+    const merged = new Uint8Array(loadedBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+        merged.set(chunk, offset);
+        offset += chunk.byteLength;
+    }
+    const text = new TextDecoder().decode(merged);
+    return JSON.parse(text);
+}
+*/
+async function fetchJsonWithProgress(url, token, label, rangeStart, rangeEnd) {
+    const cached = getCachedUrlEntry(url);
+    if (cached) {
+        const remainMs = Math.max(0, cached.expiresAt - Date.now());
+        const remainMin = Math.ceil(remainMs / 60000);
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: rangeEnd,
+            loadedBytes: cached.byteLength,
+            totalBytes: cached.byteLength,
+            detail: `캐시 사용 (만료까지 약 ${remainMin}분)`
+        });
+        return cached.data;
+    }
+
+    let pending = inFlightUrlRequests.get(url);
+    if (!pending) {
+        pending = (async () => {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const totalBytes = Number(res.headers.get('content-length')) || 0;
+            if (!res.body) {
+                const gribJson = await res.json();
+                setCachedUrlEntry(url, gribJson, totalBytes);
+                return { data: gribJson, byteLength: totalBytes, totalBytes, fromCache: false };
+            }
+
+            const reader = res.body.getReader();
+            const chunks = [];
+            let loadedBytes = 0;
+            let unknownChunkCount = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                chunks.push(value);
+                loadedBytes += value.byteLength;
+
+                // 현재 활성 세션이 이 URL을 기다리는 중일 때만 HUD 갱신
+                if (token === state.sessionToken) {
+                    const ratio = totalBytes > 0
+                        ? Math.min(1, loadedBytes / totalBytes)
+                        : 1 - Math.exp(-(++unknownChunkCount) / 25);
+
+                    setProgress(token, {
+                        active: true,
+                        phase: 'downloading',
+                        label,
+                        percent: rangeStart + (rangeEnd - rangeStart) * ratio,
+                        loadedBytes,
+                        totalBytes,
+                        detail: '데이터 다운로드 중'
+                    });
+                }
+            }
+
+            const merged = new Uint8Array(loadedBytes);
+            let offset = 0;
+            for (const chunk of chunks) {
+                merged.set(chunk, offset);
+                offset += chunk.byteLength;
+            }
+            const gribJson = JSON.parse(new TextDecoder().decode(merged));
+            setCachedUrlEntry(url, gribJson, loadedBytes);
+            return { data: gribJson, byteLength: loadedBytes, totalBytes, fromCache: false };
+        })();
+
+        inFlightUrlRequests.set(url, pending);
+        pending.finally(() => {
+            if (inFlightUrlRequests.get(url) === pending) {
+                inFlightUrlRequests.delete(url);
+            }
+        });
+    } else {
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: Math.max(state.progress.percent, rangeStart + 5),
+            detail: '진행 중인 동일 요청 공유 중'
+        });
+    }
+
+    const result = await pending;
+    return result?.data ?? null;
+}
+
+
+/**
+ * 현재 줌 레벨에 따라 스칼라 구면 격자(위·경도 간격) 해상도를 결정합니다.
+ */
+function getScalarGridStep(zoom) {
+    if (zoom >= 6) return 0.25;
+    if (zoom >= 4) return 0.5;
+    if (zoom >= 2.5) return 1.0;
+    return 2.0;
+}
 
 /**
  * URL의 level 파라미터를 지정한 level 값으로 변경합니다.
@@ -426,11 +686,14 @@ function startAnimationLoop(deckInstance, token) {
             allowedKeys.includes(state.overlayType) &&
             state.scalarTextureData
         ) {
+            const gridStep = getScalarGridStep(state.zoom);
             layers.push(
                 new ScalarGlobeLayer({
                     id: `scalar-${state.overlayType}-${flowType === 'air' ? state.airLevel : 'surface'}-layer`,
                     overlayType: state.overlayType,
-                    scalarTextureData: state.scalarTextureData
+                    scalarTextureData: state.scalarTextureData,
+                    lonStep: gridStep,
+                    latStep: gridStep
                 })
             );
         }
@@ -467,6 +730,7 @@ function startAnimationLoop(deckInstance, token) {
     state.rafId = requestAnimationFrame(renderFrame);
 }
 
+/*
 async function fetchFlowData(flowType, token) {
     const url = getEffectiveFlowUrl(flowType);
     try {
@@ -485,6 +749,31 @@ async function fetchFlowData(flowType, token) {
     }
 }
 
+ */
+
+
+async function fetchFlowData(flowType, token, range = [0, 100]) {
+    const url = getEffectiveFlowUrl(flowType);
+    const label = `${FLOW_PRESETS[flowType]?.label || flowType} Flow`;
+    try {
+        setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
+        const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
+        if (!gribJson || token !== state.sessionToken) return;
+
+       // setProgress(token, { active: true, phase: 'building', label, percent: range[1] + 5, detail: '텍스처 생성 중' });
+        const resolved = resolveFlowType(url, gribJson, flowType);
+        state.flowType = resolved;
+        state.windTextureData = buildWindTexturePayload(gribJson, resolved);
+    } catch (err) {
+        if (token !== state.sessionToken) return;
+        console.warn(`유동 데이터(${url}) 로드 실패:`, err);
+        state.statusMessage = `${FLOW_PRESETS[flowType].label} 데이터(${url})를 불러오지 못해 프리셋 범례만 표시 중입니다.`;
+        setProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
+    }
+}
+
+
+/*
 async function fetchScalarData(overlayType, token) {
     if (!overlayType || overlayType === 'off') {
         state.scalarTextureData = null;
@@ -506,6 +795,83 @@ async function fetchScalarData(overlayType, token) {
     }
 }
 
+ */
+
+async function fetchScalarData(overlayType, token, range = [0, 100]) {
+    if (!overlayType || overlayType === 'off') {
+        state.scalarTextureData = null;
+        return;
+    }
+
+    const url = getEffectiveScalarUrl(overlayType);
+    const label = `${SCALAR_PRESETS[overlayType]?.label || overlayType} Scalar`;
+
+    try {
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: range[0],
+            loadedBytes: 0,
+            totalBytes: 0,
+            detail: '스칼라 연결 중'
+        });
+
+        const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
+        if (!gribJson || token !== state.sessionToken) return;
+
+        setProgress(token, {
+            active: true,
+            phase: 'building',
+            label,
+            percent: Math.min(95, range[1] + 10),
+            detail: '스칼라 텍스처 생성 중'
+        });
+
+        state.scalarTextureData = buildScalarTexturePayload(gribJson, overlayType);
+    } catch (err) {
+        if (token !== state.sessionToken) return;
+        console.warn(`스칼라 데이터(${url}) 로드 실패:`, err);
+        state.scalarTextureData = null;
+        state.statusMessage = `${SCALAR_PRESETS[overlayType].label} 데이터(${url})를 불러오지 못해 범례만 표시합니다.`;
+        setProgress(token, {
+            active: false,
+            phase: 'error',
+            label,
+            percent: 100,
+            detail: err.message
+        });
+    }
+}
+
+async function finalizeRender(deckInstance, token, label) {
+    setProgress(token, {
+        active: true,
+        phase: 'rendering',
+        label,
+        percent: 98,
+        detail: '구면 레이어 렌더링 중'
+    });
+
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    if (token !== state.sessionToken) return;
+
+    setProgress(token, {
+        active: true,
+        phase: 'done',
+        label,
+        percent: 100,
+        detail: '렌더링 완료'
+    });
+
+    window.setTimeout(() => {
+        if (token === state.sessionToken && state.progress.phase === 'done') {
+            setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
+        }
+    }, 500);
+}
+
+
 export async function switchFlowType(deckInstance, nextFlowType) {
     const token = ++state.sessionToken;
     state.flowType = nextFlowType;
@@ -524,21 +890,32 @@ export async function switchFlowType(deckInstance, nextFlowType) {
     renderCombinedLegend();
     renderInspector();
 
-    await fetchFlowData(nextFlowType, token);
+    const hasScalar = state.overlayType !== 'off' && allowedForFlow.includes(state.overlayType);
+    const flowLabel = `${FLOW_PRESETS[nextFlowType]?.label || nextFlowType} Flow`;
+    const scalarLabel = hasScalar
+        ? `${SCALAR_PRESETS[state.overlayType]?.label || state.overlayType} Scalar`
+        : '';
+
+    await fetchFlowData(nextFlowType, token, hasScalar ? [2, 55] : [2, 85]);
     if (token !== state.sessionToken) return;
 
-    if (state.overlayType !== 'off' && allowedForFlow.includes(state.overlayType)) {
-        await fetchScalarData(state.overlayType, token);
+    if (hasScalar) {
+        await fetchScalarData(state.overlayType, token, [55, 88]);
         if (token !== state.sessionToken) return;
     }
 
     renderCombinedLegend();
     renderInspector();
     startAnimationLoop(deckInstance, token);
+
+    const finalLabel = hasScalar ? `${flowLabel} + ${scalarLabel}` : flowLabel;
+    await finalizeRender(deckInstance, token, finalLabel);
 }
+
 
 export async function switchAirHeightLevel(deckInstance, nextLevel) {
     if (!AIR_HEIGHT_LEVELS.includes(nextLevel)) return;
+
     const token = ++state.sessionToken;
     state.airLevel = nextLevel;
     state.statusMessage = '';
@@ -547,19 +924,30 @@ export async function switchAirHeightLevel(deckInstance, nextLevel) {
     renderControlPanel(handlers);
     renderCombinedLegend();
     renderInspector();
-    await fetchFlowData('air', token);
-    if (token !== state.sessionToken) return;
 
     const allowedAirScalars = (FLOW_SCALAR_MAP.air || []).filter((k) => k !== 'off');
-    if (state.overlayType !== 'off' && allowedAirScalars.includes(state.overlayType)) {
-        await fetchScalarData(state.overlayType, token);
+    const hasScalar = state.overlayType !== 'off' && allowedAirScalars.includes(state.overlayType);
+    const flowLabel = `${FLOW_PRESETS.air?.label || 'air'} (${nextLevel}) Flow`;
+    const scalarLabel = hasScalar
+        ? `${SCALAR_PRESETS[state.overlayType]?.label || state.overlayType} Scalar`
+        : '';
+
+    await fetchFlowData('air', token, hasScalar ? [2, 55] : [2, 85]);
+    if (token !== state.sessionToken) return;
+
+    if (hasScalar) {
+        await fetchScalarData(state.overlayType, token, [55, 88]);
         if (token !== state.sessionToken) return;
     }
 
     renderCombinedLegend();
     renderInspector();
     startAnimationLoop(deckInstance, token);
+
+    const finalLabel = hasScalar ? `${flowLabel} + ${scalarLabel}` : flowLabel;
+    await finalizeRender(deckInstance, token, finalLabel);
 }
+
 
 export async function switchScalarOverlay(deckInstance, nextOverlayType) {
     const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
@@ -574,12 +962,25 @@ export async function switchScalarOverlay(deckInstance, nextOverlayType) {
     renderControlPanel(handlers);
     renderInspector();
 
-    await fetchScalarData(targetOverlay, token);
+    if (targetOverlay === 'off') {
+        state.scalarTextureData = null;
+        setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
+        renderCombinedLegend();
+        startAnimationLoop(deckInstance, token);
+        return;
+    }
+
+    const finalLabel = `${SCALAR_PRESETS[targetOverlay]?.label || targetOverlay} Scalar`;
+    await fetchScalarData(targetOverlay, token, [2, 82]);
     if (token !== state.sessionToken) return;
 
     renderCombinedLegend();
     renderInspector();
     startAnimationLoop(deckInstance, token);
+
+    // 여기서 1회 호출: 첫 프레임 렌더 완료 확인 후 100% -> 자동 숨김
+    await finalizeRender(deckInstance, token, finalLabel);
+
 }
 
 
@@ -680,9 +1081,6 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
     `;
 }
 
-
-
-
 export function createDeckInstance(config = APP_CONFIG) {
     return new Deck({
         parent: document.getElementById(config.containerId),
@@ -690,6 +1088,11 @@ export function createDeckInstance(config = APP_CONFIG) {
         initialViewState: config.initialViewState,
         controller: true,
         layers: baseLayers,
+        onViewStateChange: ({ viewState }) => {
+            if (Number.isFinite(viewState?.zoom)) {
+                state.zoom = viewState.zoom;
+            }
+        },
         onClick: (info) => {
             if (!info?.coordinate || info.coordinate.length < 2) return;
             const [lon, lat] = info.coordinate;
@@ -699,6 +1102,8 @@ export function createDeckInstance(config = APP_CONFIG) {
         }
     });
 }
+
+/*
 
 function buildClickMarkerLayers(clickedCoord) {
     if (!clickedCoord) return [];
@@ -720,10 +1125,14 @@ function buildClickMarkerLayers(clickedCoord) {
             radiusUnits: 'pixels',
             stroked: true,
             filled: true,
+            billboard: true, // 항상 카메라를 향하도록 설정
             lineWidthUnits: 'pixels',
             lineWidthMinPixels: 1.5,
             getFillColor: [56, 189, 248, 45],
-            getLineColor: [248, 250, 252, 235]
+            getLineColor: [248, 250, 252, 235],
+            parameters: {
+                depthTest: false // 다른 레이어/메쉬에 가려지지 않도록 설정
+            }
         }),
         // 중심 포인트
         new ScatterplotLayer({
@@ -736,14 +1145,68 @@ function buildClickMarkerLayers(clickedCoord) {
             radiusUnits: 'pixels',
             stroked: true,
             filled: true,
+            billboard: true,
             lineWidthUnits: 'pixels',
             lineWidthMinPixels: 1,
             getFillColor: [14, 165, 233, 255],
-            getLineColor: [255, 255, 255, 255]
+            getLineColor: [255, 255, 255, 255],
+            parameters: {
+                depthTest: false // 다른 레이어/메쉬에 가려지지 않도록 설정
+            }
         })
     ];
 }
+*/
+function buildClickMarkerLayers(clickedCoord) {
+    if (!clickedCoord) return [];
 
+    const { lon, lat } = clickedCoord;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return [];
+
+// 지표면 메쉬(Scalar/Base)보다 살짝 위에 위치하도록 z값(고도, 미터 단위) 추가
+    const pointData = [{ position: [lon, lat, 15000] }];
+
+    return [
+        new ScatterplotLayer({
+            id: 'click-marker-ring-layer',
+            data: pointData,
+            pickable: false,
+            coordinateSystem: 'lnglat',
+            getPosition: (d) => d.position,
+            getRadius: 7,
+            radiusUnits: 'pixels',
+            stroked: true,
+            filled: true,
+            billboard: true, // 항상 카메라를 향하도록 설정
+            lineWidthUnits: 'pixels',
+            lineWidthMinPixels: 1.5,
+            getFillColor: [56, 189, 248, 45],
+            getLineColor: [248, 250, 252, 235],
+            parameters: {
+                depthTest: false // 다른 레이어/메쉬에 가려지지 않도록 설정
+            }
+        }),
+        new ScatterplotLayer({
+            id: 'click-marker-core-layer',
+            data: pointData,
+            pickable: false,
+            coordinateSystem: 'lnglat',
+            getPosition: (d) => d.position,
+            getRadius: 3,
+            radiusUnits: 'pixels',
+            stroked: true,
+            filled: true,
+            billboard: true,
+            lineWidthUnits: 'pixels',
+            lineWidthMinPixels: 1,
+            getFillColor: [14, 165, 233, 255],
+            getLineColor: [255, 255, 255, 255],
+            parameters: {
+                depthTest: false
+            }
+        })
+    ];
+}
 
 const deckInstance = createDeckInstance(APP_CONFIG);
 renderInspector();

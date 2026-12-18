@@ -1,190 +1,7 @@
 // --- 데이터 종류('air' | 'prog' | 'flux')별 설정 프리셋 ---
 // factories.js 의 typeId('air_currents' | 'prog_currents' | 'flux_currents')와 매칭됩니다.
 
-/*
-export const FLOW_PRESETS = {
-    air: {
-        typeId: 'air_currents',
-        dataTypeCode: 0.0,
-        styleCode: 0.0, // 'trail'
-        label: 'Atmosphere',
-        guide: {
-            params: ['Atmosphere Velocity'],
-            summary: '공기가 동서(U)·남북(V) 방향으로 얼마나 세게 부는지 보여줍니다. 색이 진하거나 밝을수록 강풍입니다.'
-        },
-        uParamNames: ['U component of wind', 'U component', 'u-component'],
-        vParamNames: ['V component of wind', 'V component', 'v-component'],
-        units: [
-            { label: 'm/s', conversion: (x) => x, precision: 1 },
-            { label: 'km/h', conversion: (x) => x * 3.6, precision: 0 },
-            { label: 'kn', conversion: (x) => x * 1.943844, precision: 0 },
-            { label: 'mph', conversion: (x) => x * 2.236936, precision: 0 }
-        ],
-        scale: {
-            bounds: [0, 100],
-            stops: [
-                [0,   [18, 34, 88]],
-                [8,   [22, 95, 220]],
-                [16,  [25, 185, 215]],
-                [28,  [55, 215, 135]],
-                [42,  [175, 225, 65]],
-                [58,  [248, 195, 40]],
-                [78,  [242, 95, 30]],
-                [100, [205, 30, 75]]
-            ]
-        },
-        particles: {
-            velocityScale: 1 / 60000,
-            maxIntensity: 17,
-            style: 'trail'
-        },
-        particleCount: 300000,
-        trailSegments: 2,
-        speedFactor: 0.03,
-        trailStep: 2.0,
-        cycleDuration: 6.0,
-        trailWidth: 2.0,
-        opacity: 0.75,
-        speedThresholds: [5.0, 10.0, 15.0, 22.0],
-        alphaRange: [0.08, 1.0],
-        minDiscardAlpha: 0.01
-    },
-    prog: {
-        typeId: 'prog_currents',
-        dataTypeCode: 1.0,
-        styleCode: 1.0, // 'pulse'
-        label: 'Ocean Prognostic',
-        guide: {
-            params: ['Ocean Velocity'],
-            summary: '바다 표면의 해류 방향과 세기입니다. 쿠로시오·걸프스트림 같은 주요 해류의 흐름을 볼 수 있습니다.'
-        },
-        uParamNames: ['eastward_sea_water_velocity', 'U component'],
-        vParamNames: ['northward_sea_water_velocity', 'V component'],
-        units: [
-            { label: 'm/s', conversion: (x) => x, precision: 2 },
-            { label: 'km/h', conversion: (x) => x * 3.6, precision: 1 },
-            { label: 'kn', conversion: (x) => x * 1.943844, precision: 1 },
-            { label: 'mph', conversion: (x) => x * 2.236936, precision: 1 }
-        ],
-        scale: {
-            bounds: [0, 2.5],
-            stops: [
-                [0.0, [18, 32, 86]],
-                [0.2, [24, 95, 225]],
-                [0.5, [22, 195, 220]],
-                [0.8, [45, 225, 130]],
-                [1.2, [245, 220, 45]],
-                [1.7, [245, 125, 30]],
-                [2.2, [230, 35, 55]],
-                [2.5, [165, 20, 95]]
-            ]
-        },
-        particles: {
-            velocityScale: 1 / 4400,
-            maxIntensity: 0.7,
-            style: 'pulse'
-        },
-        particleCount: 3000000,
-        trailSegments: 1,
-        speedFactor: 0.5,
-        trailStep: 1.0,
-        cycleDuration: 3.0,
-        trailWidth: 3.0,
-        opacity: 0.9,
-        speedThresholds: [0.05, 0.2, 0.5, 1.0],
-        alphaRange: [0.25, 1.0],
-        minDiscardAlpha: 0.002
-    },
-    diag: {
-        typeId: 'diag_currents',
-        dataTypeCode: 3.0,
-        styleCode: 1.0, // 'arrow'
-        label: 'Ocean Diagnostic',
-        guide: {
-            params: ['Barotropic Velocity'],
-            summary: '수심 전체를 평균낸 순압 해류 흐름입니다. 물기둥 전체가 함께 움직이는 큰 순환 특성을 보여줍니다.'
-        },
-        uParamNames: ['u_barotropic_velocity', 'U component'],
-        vParamNames: ['v_barotropic_velocity', 'V component'],
-        units: [
-            { label: 'm/s',  conversion: (x) => x,            precision: 2 },
-            { label: 'km/h', conversion: (x) => x * 3.6,      precision: 1 },
-            { label: 'kn',   conversion: (x) => x * 1.943844, precision: 1 },
-            { label: 'mph',  conversion: (x) => x * 2.236936, precision: 1 }
-        ],
-        scale: {
-            bounds: [0, 1.5],
-            stops: [
-                [0.0,  [18, 32, 86]],
-                [0.15, [24, 95, 225]],
-                [0.35, [22, 195, 220]],
-                [0.6,  [45, 225, 130]],
-                [0.9,  [245, 220, 45]],
-                [1.2,  [245, 125, 30]],
-                [1.5,  [215, 30, 75]]
-            ]
-        },
-        particles: {
-            velocityScale: 1 / 4400,
-            maxIntensity: 0.7,
-            style: 'arrow'
-        },
-        particleCount: 2000000,
-        trailSegments: 1,
-        speedFactor: 0.5,
-        trailStep: 1.0,
-        cycleDuration: 3.0,
-        trailWidth: 3.0,
-        opacity: 0.9,
-        speedThresholds: [0.05, 0.2, 0.5, 1.0],
-        alphaRange: [0.25, 1.0],
-        minDiscardAlpha: 0.002
-    },
-    flux: {
-        typeId: 'flux_currents',
-        dataTypeCode: 2.0,
-        styleCode: 2.0, // 'stress'
-        label: 'Climate Flux',
-        guide: {
-            params: ['Flux Velocity'],
-            summary: '바람이 바다나 지표면을 밀며 전달하는 운동량 플럭스(바람 응력, N/m²)입니다. 해류를 움직이는 힘입니다.'
-        },
-        uParamNames: ['U-component of atmospheric surface momentum flux', 'U component'],
-        vParamNames: ['V-component of atmospheric surface momentum flux', 'V component'],
-        units: [
-            { label: 'N/m²', conversion: (x) => x, precision: 2 }
-        ],
-        scale: {
-            bounds: [0, 1.2],
-            stops: [
-                [0.0,  [18, 34, 88]],
-                [0.1,  [24, 95, 220]],
-                [0.25, [25, 185, 215]],
-                [0.45, [55, 215, 135]],
-                [0.7,  [245, 215, 45]],
-                [0.95, [245, 120, 25]],
-                [1.2,  [210, 35, 70]]
-            ]
-        },
-        particles: {
-            velocityScale: 1 / 12000,
-            maxIntensity: 1.2,
-            style: 'stress'
-        },
-        particleCount: 3000000,
-        trailSegments: 1,
-        speedFactor: 0.5,
-        trailStep: 1.0,
-        cycleDuration: 3.0,
-        trailWidth: 3.0,
-        opacity: 0.9,
-        speedThresholds: [0.05, 0.2, 0.5, 1.0],
-        alphaRange: [0.25, 1.0],
-        minDiscardAlpha: 0.002
-    }
-};
 
- */
 
 export const FLOW_PRESETS = {
     air: {
@@ -228,7 +45,7 @@ export const FLOW_PRESETS = {
         trailStep: 2.0,
         cycleDuration: 6.0,
         trailWidth: 2.0,
-        opacity: 0.75,
+        opacity: 0.9,
         speedThresholds: [5.0, 12.0, 20.0, 32.0],
         alphaRange: [0.08, 1.0],
         minDiscardAlpha: 0.01
@@ -410,7 +227,7 @@ export const SCALAR_PRESETS = {
                 [328.0,  [135, 20, 75]]
             ]
         },
-        opacity: 0.52
+        opacity: 0.25
     },
     air_relative_humidity: {
         id: 'air_relative_humidity',
@@ -436,7 +253,7 @@ export const SCALAR_PRESETS = {
                 [100, [75, 35, 165]]
             ]
         },
-        opacity: 0.52
+        opacity: 0.25
     },
     prog_sea_surface_temperature: {
         id: 'prog_sea_surface_temperature',
@@ -464,7 +281,7 @@ export const SCALAR_PRESETS = {
                 [35.0,  [135, 20, 75]]
             ]
         },
-        opacity: 0.56
+        opacity: 0.25
     },
     prog_sea_surface_salinity: {
         id: 'prog_sea_surface_salinity',
@@ -490,7 +307,7 @@ export const SCALAR_PRESETS = {
                 [45, [215, 45, 95]]
             ]
         },
-        opacity: 0.55
+        opacity: 0.25
     },
     prog_baa: {
         id: 'prog_baa',
@@ -516,7 +333,7 @@ export const SCALAR_PRESETS = {
                 [7, [105, 15, 70]]
             ]
         },
-        opacity: 0.62
+        opacity: 0.25
     },
 
     diag_sea_surface_elevation: {
@@ -543,7 +360,7 @@ export const SCALAR_PRESETS = {
                 [1.5,  [185, 25, 75]]
             ]
         },
-        opacity: 0.55
+        opacity: 0.25
     },
     diag_surface_boundary_layer_thickness: {
         id: 'diag_surface_boundary_layer_thickness',
@@ -568,7 +385,7 @@ export const SCALAR_PRESETS = {
                 [300, [195, 30, 75]]
             ]
         },
-        opacity: 0.55
+        opacity: 0.25
     },
     diag_ocean_mixed_layer_thickness: {
         id: 'diag_ocean_mixed_layer_thickness',
@@ -593,7 +410,7 @@ export const SCALAR_PRESETS = {
                 [300, [195, 30, 75]]
             ]
         },
-        opacity: 0.55
+        opacity: 0.25
     },
 
     flux_slhtf: {
@@ -619,7 +436,7 @@ export const SCALAR_PRESETS = {
                 [450,  [210, 35, 70]]
             ]
         },
-        opacity: 0.54
+        opacity: 0.25
     },
     flux_ishf: {
         id: 'flux_ishf',
@@ -644,7 +461,7 @@ export const SCALAR_PRESETS = {
                 [350,  [210, 35, 70]]
             ]
         },
-        opacity: 0.54
+        opacity: 0.25
     },
     flux_siconc: {
         id: 'flux_siconc',
@@ -668,7 +485,7 @@ export const SCALAR_PRESETS = {
                 [1.0,  [245, 250, 255]]
             ]
         },
-        opacity: 0.58
+        opacity: 0.25
     },
     flux_sithick: {
         id: 'flux_sithick',
@@ -692,7 +509,7 @@ export const SCALAR_PRESETS = {
                 [3.0, [245, 250, 255]]
             ]
         },
-        opacity: 0.58
+        opacity: 0.25
     }
 };
 

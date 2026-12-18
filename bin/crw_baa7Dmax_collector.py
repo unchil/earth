@@ -24,7 +24,8 @@ ERDDAP_BASE = "https://upwell.pfeg.noaa.gov/erddap/griddap/NOAA_DHW.nc"
 DIR_DOWNLOAD = Path("/Library/WebServer/Documents/data/download/crw_baa_7d_max")
 DB_PATH = Path("/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite")
 
-DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
+#DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
+DEFAULT_TOPO_PATH = "/Users/unchil/AndroidStudioProjects/earth/data/earth_geojson/ne_50m_land.geojson"
 DEFAULT_MASK_PATH = "/Library/WebServer/Documents/data/rtofs/crw_baa_ocean_mask.npy"
 POLYGON_LAYER = "land"
 
@@ -150,12 +151,13 @@ def download_latest_baa_7d_max(
 def load_land_360(
         topojson_path: str = DEFAULT_TOPO_PATH,
         layer: str = POLYGON_LAYER,
-        fill_antarctica: bool = True,
+        fill_antarctica: bool = False,
 ):
     """
     RtofsProgToGribJson.py 방식대로 ±180° 경계 언래핑 후 [0, 360) 육지 폴리곤을 생성합니다.
     """
-    gdf = gpd.read_file(topojson_path, layer=layer)
+    #gdf = gpd.read_file(topojson_path, layer=layer)
+    gdf = gpd.read_file(topojson_path)
 
     def _fill_antarctica_south_pole(
             land_360,

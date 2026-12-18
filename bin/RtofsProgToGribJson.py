@@ -21,7 +21,8 @@ MODE = "prog"
 # 가중치 파일 기본 경로 (.nc 형식)
 DEFAULT_WEIGHTS_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_weights.nc"
 DEFAULT_MASK_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_ocean_mask.npy"
-DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
+#DEFAULT_TOPO_PATH = "/Library/WebServer/Documents/data/earth_topo/countries-50m.json"
+DEFAULT_TOPO_PATH = "/Users/unchil/AndroidStudioProjects/earth/data/earth_geojson/ne_50m_land.geojson"
 DEFAULT_DOWNLOAD_DIR = f"/Library/WebServer/Documents/data/download/{MODE}"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
@@ -77,9 +78,10 @@ VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
 
-def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYER, fill_antarctica: bool = True):
-    gdf = gpd.read_file(topojson_path, layer=layer)
+def load_land_360(topojson_path: str= DEFAULT_TOPO_PATH, layer:str= POLYGON_LAYER, fill_antarctica: bool = False):
 
+    #gdf = gpd.read_file(topojson_path, layer=layer)
+    gdf = gpd.read_file(topojson_path)
 
     def _fill_antarctica_south_pole(
             land_360,
@@ -654,9 +656,9 @@ def creat_argparse() -> argparse.ArgumentParser:
     parser.add_argument(
         "--fill_antarctica",
         type=str,
-        default="Y",
+        default="N",
         choices=["Y", "N"],
-        help="남극점 부근을 육지로 보완(default: Y)",
+        help="남극점 부근을 육지로 보완(default: N)",
     )
     parser.add_argument(
         "--useDb",

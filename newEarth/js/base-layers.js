@@ -76,7 +76,8 @@ export const lakesGeoJsonLayer = new GeoJsonLayer({
 
 export const graticuleGeoJsonLayer = new GeoJsonLayer({
     id: 'graticule-10deg-layer',
-    data: createGraticuleGeoJson(10, 5),
+    //data: createGraticuleGeoJson(10, 5),
+    data: createGraticuleGeoJson(10, 1), // sampleStep: 5 -> 1
     pickable: false,
     stroked: true,
     filled: false,
