@@ -1088,6 +1088,9 @@ export function createDeckInstance(config = APP_CONFIG) {
         initialViewState: config.initialViewState,
         controller: true,
         layers: baseLayers,
+        parameters: {
+            clearColor: [0, 0, 0, 0] // 캔버스 배경을 투명하게 설정
+        },
         onViewStateChange: ({ viewState }) => {
             if (Number.isFinite(viewState?.zoom)) {
                 state.zoom = viewState.zoom;

@@ -1,215 +1,30 @@
 <!DOCTYPE html>
-<html itemscope itemtype="http://schema.org/Map" prefix="og: http://ogp.me/ns# fb: http://ogp.me/ns/fb#"  lang="en">
+<html lang="ko">
 <head>
-  <meta charset="utf-8">
-
-  <title>earth</title>
-  <link rel="icon" href="favicon.ico"/>
-
-  <link rel="stylesheet" type="text/css" href="./styles/styles.css"/>
-
-  <script  src="https://cdn.jsdelivr.net/npm/underscore@1.13.8/underscore-min.js"></script>
-  <script  src="https://cdn.jsdelivr.net/npm/backbone@1.6.1/backbone-min.js"></script>
-  <script  src="https://cdn.jsdelivr.net/npm/d3@7.9.2/dist/d3.min.js"></script>
-  <script  src="https://cdn.jsdelivr.net/npm/d3-geo-projection@4.0.1/dist/d3-geo-projection.min.js"></script>
-  <script  src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
-  <script  src="https://cdn.jsdelivr.net/npm/when@3.7.8/dist/browser/when.min.js"></script>
-
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>deck.gl v9 luma.gl ParticleTrailGlobeLayer (Bilinear)</title>
+    <link rel="stylesheet" type="text/css" href="styles/styles.css"/>
+    <script type="importmap">
+        {
+          "imports": {
+            "@deck.gl/core": "https://esm.sh/@deck.gl/core@9",
+            "@deck.gl/layers": "https://esm.sh/@deck.gl/layers@9",
+            "@luma.gl/core": "https://esm.sh/@luma.gl/core@9",
+            "@luma.gl/engine": "https://esm.sh/@luma.gl/engine@9",
+            "@luma.gl/shadertools": "https://esm.sh/@luma.gl/shadertools@9"
+          }
+        }
+    </script>
 </head>
 <body>
-
-<div id="display">
-  <svg id="map" class="fill-screen" xmlns="http://www.w3.org/2000/svg" version="1.1"></svg>
-  <canvas id="animation" class="fill-screen"></canvas>
-  <canvas id="overlay" class="fill-screen"></canvas>
-  <svg id="foreground" class="fill-screen" xmlns="http://www.w3.org/2000/svg" version="1.1"></svg>
-</div>
-
-<div id="overlay-top-banner" class="hidden">
-  <div class="banner-mode" id="banner-mode-label"></div>
-  <div class="banner-meta" id="banner-overlay-meta"></div>
-  <div class="banner-guide" id="banner-overlay-guide"></div>
-</div>
+<div id="info">Earth's Environment</div>
+<div id="controls"></div>
+<div id="map"></div>
+<div id="legend"></div>
+<div id="inspector"></div>
 
 
-<div id="details">
-  <p id="status"></p>
-  <p id="progress" class="invisible"></p>
-  <div id="location">
-    <p>
-      <span id="location-coord"></span>
-      <span id="location-close" class="invisible text-button"> ✕ </span>
-    </p>
-    <p>
-      <span id="location-wind"></span>
-      <span id="location-wind-units" class="text-button"></span>
-    </p>
-    <p>
-      <span id="location-value"></span>
-      <span id="location-value-units" class="text-button"></span>
-    </p>
-  </div>
-  <div id="menu" class="invisible">
-    <div class="title">Earth's Environment</div>
-    <div class="menu-row">
-      <label>Date</label>
-      <span id="data-date" class="val"></span>
-      <button id="toggle-zone" ></button>
-    </div>
-    <div class="menu-row">
-      <label>Data</label>
-      <span id="data-layer" class="val"></span>
-    </div>
-    <div class="menu-row">
-      <label>Source</label>
-      <span id="data-center" class="val"></span>
-    </div>
-    <div class="menu-row menu-row-column" >
-      <label id="scale-label">Scale</label>
-      <canvas id="scale" class="scale-bar"></canvas>
-    </div>
-    <div class="menu-row">
-      <label>Nav</label>
-      <div class="controls-group">
-        <button id="nav-backward-more" title="Backward">«</button>
-        <button id="nav-backward" title="Step Back">‹</button>
-        <button id="nav-now" title="Current">⟳</button>
-        <button id="nav-forward" title="Step Forward">›</button>
-        <button id="nav-forward-more" title="Forward">»</button>
-      </div>
-    </div>
-    <div class="menu-row">
-      <label>Control</label>
-      <div class="controls-group">
-        <button id="show-location" title="Current Position">⌖</button>
-        <button id="option-show-grid" title="Toggle Grid">🌐</button>
-      </div>
-    </div>
-    <div class="divider"></div>
-
-    <div class="menu-row" >
-      <label for="mode-select">Mode</label>
-      <select id="mode-select">
-        <option id="air-mode-enable" value="Air" selected>Atmosphere</option>
-        <option id="prog-mode-enable" value="Prog">Ocean Prog</option>
-        <option id="diag-mode-enable" value="Diag">Ocean Diag</option>
-        <option id="flux-mode-enable" value="Flux">Climate Flux</option>
-        <option id="ice-mode-enable" value="Ice">Polar Glaciers</option>
-      </select>
-    </div>
-
-    <div class="air-mode">
-      <div class="menu-row">
-        <label for="overlay-select-air">Overlay</label>
-        <select id="overlay-select-air">
-          <option value="None" >None</option>
-          <option value="AirCurrents" selected>Currents</option>
-          <option value="Temperature">Temperature</option>
-          <option value="RelativeHumidity">RelativeHumidity</option>
-        </select>
-      </div>
-      <div class="menu-row ">
-        <label for="height-select">Height</label><select id="height-select" >
-        <option id="surface-level" value="Sfc" selected>Surface</option>
-        <option id="isobaric-1000hPa" value="1000">1000 hPa</option>
-        <option id="isobaric-850hPa" value="850">850 hPa</option>
-        <option id="isobaric-700hPa" value="700">700 hPa</option>
-        <option id="isobaric-500hPa" value="500">500 hPa</option>
-        <option id="isobaric-250hPa" value="250">250 hPa</option>
-        <option id="isobaric-70hPa" value="70">70 hPa</option>
-        <option id="isobaric-10hPa" value="10">10 hPa</option>
-      </select>
-      </div>
-    </div>
-    <div class="prog-mode">
-      <div class="menu-row ">
-        <label for="overlay-select-prog">Overlay</label>
-        <select id="overlay-select-prog">
-          <option value="None" >None</option>
-          <option value="ProgCurrents" selected>Currents</option>
-          <option value="SeaSurfaceTemperature">Temperature</option>
-          <option value="SeaSurfaceSalinity" >Salinity</option>
-          <option value="BleachingAlertArea" >Bleaching Alert Area</option>
-        </select>
-      </div>
-    </div>
-
-
-
-
-    <div class="diag-mode">
-      <div class="menu-row ">
-        <label for="overlay-select-diag">Overlay</label>
-        <select id="overlay-select-diag">
-          <option value="None" >None</option>
-          <option value="DiagCurrents" selected>Currents</option>
-          <option value="SeaSurfaceHeight" >Sea Surface Height</option>
-          <option value="BoundaryLayerThickness" >Boundary Layer Thickness</option>
-          <option value="MixedLayerThickness" >Mixed Layer Thickness</option>
-        </select>
-      </div>
-    </div>
-
-
-    <div class="ice-mode">
-      <div class="menu-row ">
-        <label for="overlay-select-ice">Overlay</label>
-        <select id="overlay-select-ice">
-        <option value="None" >None</option>
-        <option value="IceCurrents" selected>Currents</option>
-        <option value="IceCoverage">Coverage</option>
-        <option value="IceTemperature">Temperature</option>
-        <option value="IceThickness">Thickness</option>
-      </select>
-      </div>
-    </div>
-
-    <div class="flux-mode">
-      <div class="menu-row ">
-        <label for="overlay-select-flux">Overlay</label>
-        <select id="overlay-select-flux">
-        <option value="None" >None</option>
-        <option value="FluxCurrents" selected>Currents</option>
-        <option value="IceCoverage">Glaciers Coverage</option>
-        <option value="IceThickness">Glaciers Thickness</option>
-        <option value="LHTFL">Latent Heat Net Flux</option>
-        <option value="SHTFL">Sensible Heat Net Flux</option>
-      </select>
-      </div>
-    </div>
-
-
-
-
-    <div class="divider"></div>
-    <div class="menu-row">
-      <label for="projection-select">Projection</label><select id="projection-select">
-      <option value="A" selected>atlantis</option>
-      <option value="AE">azimuthal_equidistant</option>
-      <option value="CE">conic_equidistant</option>
-      <option value="E">equirectangular</option>
-      <option value="O">orthographic</option>
-      <option value="S">stereographic</option>
-      <option value="WB">waterman</option>
-      <option value="W3">winkel3</option>
-    </select>
-    </div>
-    <div class="divider"></div>
-    <div class="menu-row">
-      <a href="about.html" id="about-link" >about</a>
-    </div>
-  </div>
-  <button id="show-menu" title="menu">Control Panel</button>
-</div>
+<script type="module" src="js/app.js"></script>
 </body>
-
-
-<script  src="./js/default_mode.js"></script>
-<script  src="./js/micro.js"></script>
-<script  src="./js/globes.js"></script>
-<script  src="./js/products.js"></script>
-<script  src="./js/factories.js"></script>
-<script  src="./js/earth.js"></script>
-
-
 </html>
