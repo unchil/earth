@@ -8,7 +8,7 @@
 
 
 ## A newly customized screenShot in my repository 
-![earth preview](screenshot/screenshot.gif)
+![earth preview](images/earth.png)
 
 
 ### Topology file currently in use
