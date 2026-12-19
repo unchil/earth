@@ -102,6 +102,7 @@ function createGraticuleLayers(geojson) {
     ];
 }
 
+/*
 
 function createOceanLayers(geojson) {
     return [
@@ -114,6 +115,40 @@ function createOceanLayers(geojson) {
         })
     ];
 }
+
+
+
+function createLandLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'land-50m-layer',
+            data: geojson,
+            pickable: true,
+            stroked: true,
+            filled: true,
+            extruded: false,
+            lineWidthMinPixels: 1.0,
+            getFillColor: [36, 41, 49, 235],
+            getLineColor: [115, 130, 150, 180],
+            getLineWidth: 1
+        })
+    ];
+}
+
+ */
+
+function createOceanLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'ocean-50m-layer',
+            data: geojson,
+            filled: true,
+            stroked: false,
+            getFillColor: [4, 10, 24, 225]
+        })
+    ];
+}
+
 
 function createLandLayers(geojson) {
     return [
@@ -130,8 +165,6 @@ function createLandLayers(geojson) {
         })
     ];
 }
-
-
 
 
 

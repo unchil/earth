@@ -77,21 +77,21 @@ export const FLOW_PRESETS = {
             ]
         },
 
-        particleCount: 3000000,
+        particleCount: 600000,
         trailSegments: 2,
-        speedFactor: 0.03,
-        trailStep: 2.0,
-        cycleDuration: 6.0,
+        speedFactor: 0.35,
+        trailStep: 6.0,
+        cycleDuration: 3.0,
         trailWidth: 2.0,
         opacity: 0.9,
-        speedThresholds: [0.15, 0.45, 0.9, 1.5],
+        speedThresholds: [0.0, 0.5, 1.5, 2.5],
         alphaRange: [0.25, 1.0],
         minDiscardAlpha: 0.002
     },
     diag: {
         typeId: 'diag_currents',
         dataTypeCode: 3.0,
-        styleCode: 1.0, // 'arrow'
+        styleCode: 1.0, // 'pulse'
         label: '전체 해류 (Depth-Avg Currents)',
         guide: {
             params: ['Depth-Averaged Currents'],
@@ -118,14 +118,14 @@ export const FLOW_PRESETS = {
             ]
         },
 
-        particleCount: 3000000,
+        particleCount: 600000,
         trailSegments: 2,
-        speedFactor: 0.03,
-        trailStep: 2.0,
-        cycleDuration: 6.0,
-        trailWidth: 2.0,
+        speedFactor: 0.55,
+        trailStep: 6.0,
+        cycleDuration: 3.0,
+        trailWidth: 4.0,
         opacity: 0.9,
-        speedThresholds: [0.1, 0.3, 0.6, 1.0],
+        speedThresholds: [0.0, 0.5, 0.15, 0.25],
         alphaRange: [0.25, 1.0],
         minDiscardAlpha: 0.002
     },
@@ -156,12 +156,12 @@ export const FLOW_PRESETS = {
             ]
         },
 
-        particleCount: 3000000,
-        trailSegments: 1,
-        speedFactor: 0.5,
-        trailStep: 1.0,
+        particleCount: 600000,
+        trailSegments: 2,
+        speedFactor: 0.25,
+        trailStep: 6.0,
         cycleDuration: 3.0,
-        trailWidth: 3.0,
+        trailWidth: 2.0,
         opacity: 0.9,
         speedThresholds: [0.08, 0.25, 0.5, 0.85],
         alphaRange: [0.25, 1.0],
