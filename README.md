@@ -8,8 +8,8 @@
 
 
 ## A newly customized screenShot in my repository 
-![earth preview](images/earth.png)
-
+![earth screenshot](images/earth.png)
+![earth preview](screenshot/screenshot.gif)
 
 ### Topology file currently in use
 ***[earth-topo](https://github.com/unchil/earth/tree/main/topo/)***
