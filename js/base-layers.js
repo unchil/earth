@@ -189,7 +189,3 @@ export function getBaseLayers() {
     return [...geojsonLayers];
 }
 
-
-export function getGraticuleGeoJson() {
-    return graticuleJson;
-}
