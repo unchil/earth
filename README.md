@@ -112,6 +112,22 @@ The `bin/` directory contains scripts that fetch and transform atmospheric (GFS)
 
 
 ---
+### Core Python Technologies & Libraries (bin/)
+- xarray: Multi-dimensional labeled array data handling for NetCDF4 and GRIB2 datasets. Enables coordinate slicing, pressure level indexing, variable grouping, and metadata extraction.
+- cfgrib (ECMWF eccodes): Specialized GRIB2 binary decoding backend engine for parsing NOAA GFS atmospheric and CFS climate flux model outputs into xarray.Dataset structures.
+- xESMF: High-performance 2D spherical regridding library built on ESMF (Earth System Modeling Framework):
+- conservative: Area-weighted flux-conserving regridding for T126 Gaussian grids (cfs_flx_collector.py).
+- nearest_s2d (periodic=True): Spherical nearest-neighbor ocean grid interpolation with wrap-around longitude handling (RtofsProgToGribJson.py, RtofsDiagToGribJson.py).
+- scipy.spatial.cKDTree: High-speed spatial k-d tree indexing for polar sea-ice grid interpolation within a spatial distance threshold (--max_dist_deg) (RtofsIceToGribJson.py).
+- shapely & geopandas:
+- Anti-meridian (±180° date line) unwrapping (_unwrap_geom), 0°–360° longitude transformation, and Antarctic south pole cap gap-filling.
+- Vectorized spatial point-in-polygon land/ocean masking using shapely.covers() and shapely.prepare().
+- sqlite3: Embedded database storage for grid payloads (Earth_Tbl & Earth_Current_Tbl), metadata indexing, and automated stale record purging.
+- urllib / ssl: Automated HTTP/HTTPS scraping and streaming downloads from NOAA NOMADS and NOAA ERDDAP (griddap API) with daily fallback and retry loops.
+- numpy & pandas: Fast 2D array flattening, coordinate alignment, NaN/null masking, numeric rounding, and ISO 8601 date/time parsing (datetime, timedelta).
+
+---
+
 
 ## Data Processing & Analysis Notebooks (`notebook/`)
 
@@ -128,6 +144,7 @@ The `bin/` directory contains scripts that fetch and transform atmospheric (GFS)
 | [`RtofsNetCDF_to_Json.ipynb`](https://github.com/unchil/earth/tree/main/notebook/RtofsNetCDF_to_Json.ipynb)                       | **RTOFS Ocean NetCDF Regridding & JSON Conversion Pipeline Analysis**<br>- Analyzes conversion of RTOFS diagnostic (`diag`) and prognostic (`prog`) NetCDF variables to the `0.5° × 0.5°` (`361 × 720`) global grid<br>- Builds a global ocean mask from TopoJSON land geometry, normalizes source longitudes to `0°`–`360°`, and uses `xESMF` (`nearest_s2d`, `periodic=True`) to regrid ocean variables<br>- Groups vector components into current products, extracts forecast/reference-time and variable metadata, and constructs headers and flattened JSON-compatible data arrays<br>- The final payload currently inserts an empty string in each `data` field rather than the computed interpolated array                                                                                                             |
 | [`RtofsNetCDF_Ice_to_Json.ipynb`](https://github.com/unchil/earth/tree/main/notebook/RtofsNetCDF_Ice_to_Json.ipynb)               | **RTOFS Sea-Ice NetCDF Nearest-Neighbor Interpolation & JSON Conversion Pipeline Analysis**<br>- Analyzes conversion of RTOFS sea-ice fields (`ice_coverage`, `ice_temperature`, `ice_thickness`, `ice_uvelocity` + `ice_vvelocity` → `ice_currents`) to the `0.5° × 0.5°` (`361 × 720`) global grid<br>- Builds a shared valid-source-cell mask and `scipy.spatial.cKDTree`, then interpolates each variable from its nearest valid observation within the configured maximum distance (`2.0°` by default)<br>- Applies a per-time `ice_coverage` mask so ice-free cells and out-of-range targets become `null`, and prepares variable metadata, grid headers, and flattened JSON-compatible arrays<br>- The final payload currently inserts an empty string in each `data` field instead of the computed interpolated array |
 
+---
 
 ## Web Frontend Architecture & Rendering Engine (`js/`)
 
@@ -157,3 +174,5 @@ The web frontend utilizes a modern **ES Module architecture** powered by **Deck.
 | `deck-controller.js`<br>`base-layers.js` | **Deck.gl Viewport & Layer Tree Composition**<br>- Manages Deck.gl `GlobeView` camera viewports, intro zoom fly-to sequences, and layer tree compositing (Base Map, Scalar, Particle Trail, and Click Marker layers)<br>- Dynamically adjusts scalar grid resolution (`0.25°` to `2.0°`) based on zoom level |
 | `flow-config.js`<br>`app-config.js` | **Flow & Scalar Presets, Color LUT Builder & Sampling**<br>- Defines color scale bounds, stops, units (`m/s`, `km/h`, `kn`, `°C`, `K`, `W/m²`), and metadata guides across all modes (`air`, `prog`, `diag`, `ice`, `flux`)<br>- Generates 1D RGBA Color LUT texture data dynamically and provides coordinate (Lon/Lat) bilinear sampling functions |
 | `hud-ui.js`<br>`time-url-utils.js` | **Interactive HUD UI System & Time/URL Utilities**<br>- Renders the control panel (mode/overlay/pressure level selectors), download progress HUD, dynamic color scale legend, and coordinate inspector window<br>- Handles API query parameter construction (`time`, `level`), YYYYMMDDHH timestamp offset parsing, and coordinate formatting |
+
+---
