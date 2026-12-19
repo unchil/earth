@@ -91,6 +91,7 @@ Atmospheric pressure corresponds roughly to altitude. Several pressure layers ar
 
 ---
 
+
 ## Automated Data Collection & Conversion Scripts (`bin/`)
 
 **NetCDF / GRIB2 download and conversion scripts are located in [`/bin`](https://github.com/unchil/earth/tree/main/bin).**  
@@ -126,3 +127,33 @@ The `bin/` directory contains scripts that fetch and transform atmospheric (GFS)
 | [`CrwBaaNetCDF_to_Json.ipynb`](https://github.com/unchil/earth/tree/main/notebook/CrwBaaNetCDF_to_Json.ipynb)                     | **NOAA Coral Reef Watch (CRW) Bleaching Alert Area NetCDF Analysis & JSON Conversion**<br>- Analyzes ERDDAP-sourced NetCDF structure for Coral Reef Watch 7-day maximum bleaching alert area (`CRW_BAA_7D_MAX`)<br>- Inspects dataset attributes, time bounds, coordinate system mapping (`-180°`–`180°` to `0°`–`360°`), and valid water mask metadata<br>- Evaluates JSON payload structure and header formatting required for integration into the `earth` visualization engine                                                                                                                                                                                                                                                                                                                                            |
 | [`RtofsNetCDF_to_Json.ipynb`](https://github.com/unchil/earth/tree/main/notebook/RtofsNetCDF_to_Json.ipynb)                       | **RTOFS Ocean NetCDF Regridding & JSON Conversion Pipeline Analysis**<br>- Analyzes conversion of RTOFS diagnostic (`diag`) and prognostic (`prog`) NetCDF variables to the `0.5° × 0.5°` (`361 × 720`) global grid<br>- Builds a global ocean mask from TopoJSON land geometry, normalizes source longitudes to `0°`–`360°`, and uses `xESMF` (`nearest_s2d`, `periodic=True`) to regrid ocean variables<br>- Groups vector components into current products, extracts forecast/reference-time and variable metadata, and constructs headers and flattened JSON-compatible data arrays<br>- The final payload currently inserts an empty string in each `data` field rather than the computed interpolated array                                                                                                             |
 | [`RtofsNetCDF_Ice_to_Json.ipynb`](https://github.com/unchil/earth/tree/main/notebook/RtofsNetCDF_Ice_to_Json.ipynb)               | **RTOFS Sea-Ice NetCDF Nearest-Neighbor Interpolation & JSON Conversion Pipeline Analysis**<br>- Analyzes conversion of RTOFS sea-ice fields (`ice_coverage`, `ice_temperature`, `ice_thickness`, `ice_uvelocity` + `ice_vvelocity` → `ice_currents`) to the `0.5° × 0.5°` (`361 × 720`) global grid<br>- Builds a shared valid-source-cell mask and `scipy.spatial.cKDTree`, then interpolates each variable from its nearest valid observation within the configured maximum distance (`2.0°` by default)<br>- Applies a per-time `ice_coverage` mask so ice-free cells and out-of-range targets become `null`, and prepares variable metadata, grid headers, and flattened JSON-compatible arrays<br>- The final payload currently inserts an empty string in each `data` field instead of the computed interpolated array |
+
+
+## Web Frontend Architecture & Rendering Engine (`js/`)
+
+The web frontend utilizes a modern **ES Module architecture** powered by **Deck.gl** and **Luma.gl** to render high-performance, GPU-accelerated 3D interactive weather and ocean visualization on a WebGL globe.
+
+### Core Technologies & Libraries
+
+* **Deck.gl (`@deck.gl/core`, `@deck.gl/layers`)**: High-performance WebGL2-powered 3D visualization framework.
+    - **`GlobeView`**: Provides an interactive 3D spherical globe camera with zoom, pitch, bearing, and automated intro fly-to animations.
+    - **`GeoJsonLayer`**: Renders geographic basemap layers (continents, oceans, lakes) and custom 10° lat/lon Graticule lines.
+    - **`ScatterplotLayer`**: Renders interactive position markers upon coordinate click inspections.
+* **Luma.gl (`@luma.gl/engine`)**: Low-level WebGL2/WebGPU graphics pipeline and shader engine.
+    - Custom GLSL 300 es vertex and fragment shaders for 3D sphere geometries, GPU uniform buffers, and bilinear/trilinear texture samplers.
+* **Native ES Modules & Web APIs**:
+    - Modular component structure (`app.js`, `app-config.js`, `app-state.js`, `data-fetcher.js`, etc.).
+    - `Fetch API` + `ReadableStream` for real-time byte tracking and downloading progress HUD feedback.
+    - 3-hour TTL-based in-memory URL response caching (`urlResponseCache`).
+
+---
+
+### Frontend Architecture & Custom GPU Layers
+
+| File / Component | Architectural Role & Implementation Details |
+|:---|:---|
+| `particle-trail-layer.js`<br>`luma-particle-config.js` | **Custom GPU Vector Particle Trail Layer (`ParticleTrailGlobeLayer`)**<br>- Computes and animates up to 300,000 active 3D particle trails entirely on the GPU via custom GLSL shaders<br>- Real-time sampling and blending of vector velocity textures (wind speed, ocean currents, sea-ice drift) with 1D Color LUT textures |
+| `scalar-globe-layer.js`<br>`luma-scalar-config.js` | **Custom GPU Scalar Overlay Globe Layer (`ScalarGlobeLayer`)**<br>- Renders continuous 2D scalar fields (air temperature, humidity, salinity, sea height anomaly, coral bleaching alert levels, surface heat fluxes) over a 3D spherical mesh<br>- Performs high-speed WebGL bilinear interpolation and dynamic 1D Color Look-Up Table (LUT) texture color mapping |
+| `deck-controller.js`<br>`base-layers.js` | **Deck.gl Viewport & Layer Tree Composition**<br>- Manages Deck.gl `GlobeView` camera viewports, intro zoom fly-to sequences, and layer tree compositing (Base Map, Scalar, Particle Trail, and Click Marker layers)<br>- Dynamically adjusts scalar grid resolution (`0.25°` to `2.0°`) based on zoom level |
+| `flow-config.js`<br>`app-config.js` | **Flow & Scalar Presets, Color LUT Builder & Sampling**<br>- Defines color scale bounds, stops, units (`m/s`, `km/h`, `kn`, `°C`, `K`, `W/m²`), and metadata guides across all modes (`air`, `prog`, `diag`, `ice`, `flux`)<br>- Generates 1D RGBA Color LUT texture data dynamically and provides coordinate (Lon/Lat) bilinear sampling functions |
+| `hud-ui.js`<br>`time-url-utils.js` | **Interactive HUD UI System & Time/URL Utilities**<br>- Renders the control panel (mode/overlay/pressure level selectors), download progress HUD, dynamic color scale legend, and coordinate inspector window<br>- Handles API query parameter construction (`time`, `level`), YYYYMMDDHH timestamp offset parsing, and coordinate formatting |
