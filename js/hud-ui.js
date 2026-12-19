@@ -148,6 +148,8 @@ function renderLegendSection(legend, unitIndex, onSelectUnit) {
     };
 }
 
+
+
 export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
     const el = document.getElementById(containerId);
     if (!el) return;
@@ -170,8 +172,7 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
         }));
     }
 
-    const noticeHtml = state.statusMessage ? `<div class="status-note">${state.statusMessage}</div>` : '';
-    el.innerHTML = noticeHtml + sections.map((s) => s.html).join('<hr class="legend-divider" />');
+    el.innerHTML = sections.map((s) => s.html).join('<hr class="legend-divider" />');
 
     const blockEls = el.querySelectorAll('.legend-block');
     sections.forEach((s, i) => {
@@ -211,12 +212,7 @@ function getNavButtonsConfig() {
     ];
 }
 
-/*
-function getActiveTimeDisplayText() {
-    if (state.currentTime && /^\d{10}$/.test(state.currentTime)) return state.currentTime;
-    return state.refTime ? `${state.refTime} (current)` : 'current';
-}
- */
+
 
 function getActiveTimeDisplayText() {
     if (state.currentTime && /^\d{10}$/.test(state.currentTime)) {
@@ -274,11 +270,16 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
 
     const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
 
+    const noticeHtml = state.statusMessage
+        ? `<div class="status-note" style="margin-top:10px; word-break:break-all;">${state.statusMessage}</div>`
+        : '';
+
     el.innerHTML = `
         ${navHtml}
         <div class="ctrl-group"><label class="ctrl-label" for="flow-select">Flow</label><select id="flow-select" class="ctrl-select">${flowOptions}</select></div>
         ${heightGroupHtml}
         <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>
+        ${noticeHtml}
     `;
 
     el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
