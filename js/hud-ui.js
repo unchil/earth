@@ -97,11 +97,11 @@ function renderLegendSection(legend, unitIndex, onSelectUnit) {
                 <div class="gradient-bar" style="background:${legend.cssGradient};"></div>
                 <div class="ticks-row">${tickItems}</div>
                 
-                
+                <!--
                 <div class="bounds-footer">
-                    
                     ${legend.particleCount ? `<span>Particles: ${legend.particleCount.toLocaleString()}</span>` : '<span>Scalar Field</span>'}
                 </div>
+                -->
                 
                 
             </div>
@@ -253,7 +253,7 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
         const flowSample = sampleFlowAtLonLat(state.windTextureData, state.flowType, lon, lat, state.flowUnitIndex);
         if (flowSample) {
             const unitChips = flowSample.conversions.map((c) => `<span class="unit-chip">${c.formatted}</span>`).join('');
-            blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>FLOW · ${flowSample.label}</span><span class="inspector-code">${flowSample.typeId}</span></div><div class="inspector-main-val">${flowSample.primary.formatted}</div><div class="inspector-sub">U: ${flowSample.u.toFixed(2)} m/s · V: ${flowSample.v.toFixed(2)} m/s</div><div class="unit-chips">${unitChips}</div></div>`);
+            blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>FLOW · ${flowSample.label}</span></div><div class="inspector-main-val">${flowSample.primary.formatted}</div></div>`);
         }
     }
 
@@ -261,7 +261,7 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
         const scalarSample = sampleScalarAtLonLat(state.scalarTextureData, state.overlayType, lon, lat, state.scalarUnitIndex);
         if (scalarSample) {
             const unitChips = scalarSample.conversions.map((c) => `<span class="unit-chip">${c.formatted}</span>`).join('');
-            blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>SCALAR · ${scalarSample.label}</span><span class="inspector-code">${scalarSample.id}</span></div><div class="inspector-main-val">${scalarSample.primary.formatted}</div>${unitChips ? `<div class="unit-chips">${unitChips}</div>` : ''}</div>`);
+            blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>SCALAR · ${scalarSample.label}</span></div><div class="inspector-main-val">${scalarSample.primary.formatted}</div></div>`);
         }
     }
 
@@ -269,5 +269,5 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
         ? blocks.join('<hr class="inspector-divider" />')
         : '<div class="inspector-empty">현재 표시 중인 FLOW/SCALAR 데이터가 없습니다.</div>';
 
-    el.innerHTML = `<div class="inspector-header"><span class="inspector-title">Point Inspector</span><span class="inspector-coord">${formatLatLon(lon, lat)}</span></div><div class="inspector-raw">lon ${normalizeLon180(lon).toFixed(3)}, lat ${lat.toFixed(3)}</div>${bodyHtml}`;
+    el.innerHTML = `<div class="inspector-header"><span class="inspector-coord">${formatLatLon(lon, lat)}</span></div><hr class="inspector-divider" />${bodyHtml}`;
 }
