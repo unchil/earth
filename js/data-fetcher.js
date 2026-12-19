@@ -1,0 +1,172 @@
+import { APP_CONFIG, FLOW_SCALAR_MAP } from './app-config.js';
+import {
+    getCachedUrlEntry,
+    inFlightUrlRequests,
+    setCachedUrlEntry,
+    state
+} from './app-state.js';
+import { buildUrlWithLevel, buildUrlWithTime, extractRefTimeFromJson } from './time-url-utils.js';
+import { setProgress } from './hud-ui.js';
+import {
+    FLOW_PRESETS,
+    SCALAR_PRESETS,
+    buildScalarTexturePayload,
+    buildWindTexturePayload,
+    resolveFlowType
+} from './flow-config.js';
+
+export function getEffectiveFlowUrl(flowType) {
+    let url = APP_CONFIG.dataUrls[flowType] || APP_CONFIG.dataUrls.prog;
+    if (flowType === 'air') url = buildUrlWithLevel(url, state.airLevel);
+    return buildUrlWithTime(url, state.currentTime || 'current');
+}
+
+export function getEffectiveScalarUrl(overlayType) {
+    let url = APP_CONFIG.scalarDataUrls[overlayType];
+    if (!url) return null;
+    if ((FLOW_SCALAR_MAP.air || []).includes(overlayType) && overlayType !== 'off') {
+        url = buildUrlWithLevel(url, state.airLevel);
+    }
+    return buildUrlWithTime(url, state.currentTime || 'current');
+}
+
+export async function fetchJsonWithProgress(url, token, label, rangeStart, rangeEnd) {
+    const cached = getCachedUrlEntry(url);
+    if (cached) {
+        const remainMs = Math.max(0, cached.expiresAt - Date.now());
+        const remainMin = Math.ceil(remainMs / 60000);
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: rangeEnd,
+            loadedBytes: cached.byteLength,
+            totalBytes: cached.byteLength,
+            detail: `캐시 사용 (만료까지 약 ${remainMin}분)`
+        });
+        return cached.data;
+    }
+
+    let pending = inFlightUrlRequests.get(url);
+    if (!pending) {
+        pending = (async () => {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const totalBytes = Number(res.headers.get('content-length')) || 0;
+            if (!res.body) {
+                const gribJson = await res.json();
+                setCachedUrlEntry(url, gribJson, totalBytes);
+                return { data: gribJson, byteLength: totalBytes };
+            }
+
+            const reader = res.body.getReader();
+            const chunks = [];
+            let loadedBytes = 0;
+            let unknownChunkCount = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                chunks.push(value);
+                loadedBytes += value.byteLength;
+
+                if (token === state.sessionToken) {
+                    const ratio = totalBytes > 0
+                        ? Math.min(1, loadedBytes / totalBytes)
+                        : 1 - Math.exp(-(++unknownChunkCount) / 25);
+
+                    setProgress(token, {
+                        active: true,
+                        phase: 'downloading',
+                        label,
+                        percent: rangeStart + (rangeEnd - rangeStart) * ratio,
+                        loadedBytes,
+                        totalBytes,
+                        detail: '데이터 다운로드 중'
+                    });
+                }
+            }
+
+            const merged = new Uint8Array(loadedBytes);
+            let offset = 0;
+            for (const chunk of chunks) {
+                merged.set(chunk, offset);
+                offset += chunk.byteLength;
+            }
+            const gribJson = JSON.parse(new TextDecoder().decode(merged));
+            setCachedUrlEntry(url, gribJson, loadedBytes);
+            return { data: gribJson, byteLength: loadedBytes };
+        })();
+
+        inFlightUrlRequests.set(url, pending);
+        pending.finally(() => {
+            if (inFlightUrlRequests.get(url) === pending) {
+                inFlightUrlRequests.delete(url);
+            }
+        });
+    } else {
+        setProgress(token, {
+            active: true,
+            phase: 'downloading',
+            label,
+            percent: Math.max(state.progress.percent, rangeStart + 5),
+            detail: '진행 중인 동일 요청 공유 중'
+        });
+    }
+
+    const result = await pending;
+    return result?.data ?? null;
+}
+
+export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFlow = null) {
+    const url = getEffectiveFlowUrl(flowType);
+    const label = `${FLOW_PRESETS[flowType]?.label || flowType} Flow`;
+    try {
+        setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
+        const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
+        if (!gribJson || token !== state.sessionToken) return;
+
+        const extractedRef = extractRefTimeFromJson(gribJson);
+        if (extractedRef && state.currentTime === 'current') state.refTime = extractedRef;
+
+        const resolved = resolveFlowType(url, gribJson, flowType);
+        state.flowType = resolved;
+        state.windTextureData = buildWindTexturePayload(gribJson, resolved);
+    } catch (err) {
+        if (token !== state.sessionToken) return;
+        state.windTextureData = null;
+        onEmptyFlow?.();
+        state.statusMessage = `${FLOW_PRESETS[flowType].label} 데이터(${url})를 불러오지 못해 프리셋 범례만 표시 중입니다.`;
+        setProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
+    }
+}
+
+export async function fetchScalarData(overlayType, token, range = [0, 100], onEmptyScalar = null) {
+    if (!overlayType || overlayType === 'off') {
+        state.scalarTextureData = null;
+        onEmptyScalar?.();
+        return;
+    }
+
+    const url = getEffectiveScalarUrl(overlayType);
+    const label = `${SCALAR_PRESETS[overlayType]?.label || overlayType} Scalar`;
+    try {
+        setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '스칼라 연결 중' });
+        const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
+        if (!gribJson || token !== state.sessionToken) return;
+
+        const extractedRef = extractRefTimeFromJson(gribJson);
+        if (extractedRef && state.currentTime === 'current') state.refTime = extractedRef;
+
+        setProgress(token, { active: true, phase: 'building', label, percent: Math.min(95, range[1] + 10), detail: '스칼라 텍스처 생성 중' });
+        state.scalarTextureData = buildScalarTexturePayload(gribJson, overlayType);
+    } catch (err) {
+        if (token !== state.sessionToken) return;
+        state.scalarTextureData = null;
+        onEmptyScalar?.();
+        state.statusMessage = `${SCALAR_PRESETS[overlayType].label} 데이터(${url})를 불러오지 못해 범례만 표시합니다.`;
+        setProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
+    }
+}

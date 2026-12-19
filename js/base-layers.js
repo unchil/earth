@@ -1,7 +1,55 @@
 import { GeoJsonLayer } from '@deck.gl/layers';
 
+let geojsonLayers = [];
+let graticuleJson = null;
+let loadPromise = null;
+
+export function loadBaseLayers({
+                                   oceanUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_ocean',
+                                   landUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_land',
+                                   coastlineUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_coastline',
+                                   lakesUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_lakes'
+                               } = {}) {
+    if (loadPromise) return loadPromise;
+
+    loadPromise = (async () => {
+        try {
+            const [oceanJson, landJson, coastlineJson, lakesJson] = await Promise.all([
+                fetchJsonSafe(oceanUrl, 'Ocean GeoJSON'),
+                fetchJsonSafe(landUrl, 'Land GeoJSON'),
+                fetchJsonSafe(coastlineUrl, 'Coastline GeoJSON'),
+                fetchJsonSafe(lakesUrl, 'Lakes GeoJSON')
+            ]);
+
+            graticuleJson = createGraticuleGeoJson();
+            const graticuleLayers = graticuleJson ? createGraticuleLayers(graticuleJson) : [];
+            const oceanLayers = oceanJson ? createOceanLayers(oceanJson) : [];
+            const landLayers = landJson ? createLandLayers(landJson) : [];
+            const coastlineLayers = coastlineJson ? createCoastlineLayers(coastlineJson) : [];
+            const lakesLayers = lakesJson ? createLakesLayers(lakesJson) : [];
+
+            // 격자를 위에 두려면 순서 조정 고려
+            geojsonLayers = [
+                ...oceanLayers,
+                ...landLayers,
+                ...coastlineLayers,
+                ...lakesLayers,
+                ...graticuleLayers
+            ];
+
+            return getBaseLayers();
+        } catch (err) {
+            loadPromise = null;
+            throw err;
+        }
+    })();
+
+    return loadPromise;
+}
+
+
 // --- Graticule 생성 ---
-export function createGraticuleGeoJson(step = 10, sampleStep = 5) {
+function createGraticuleGeoJson(step = 10, sampleStep = 5) {
     const features = [];
     for (let lon = -180; lon <= 180; lon += step) {
         const coordinates = [];
@@ -30,70 +78,118 @@ export function createGraticuleGeoJson(step = 10, sampleStep = 5) {
     return { type: 'FeatureCollection', features };
 }
 
-export const oceanGeoJsonLayer = new GeoJsonLayer({
-    id: 'ocean-50m-layer',
-    data: '/data/earth_geojson/ne_50m_ocean.geojson',
-    filled: true,
-    stroked: false,
-    getFillColor: [10, 22, 46, 190]
-});
+function createGraticuleLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'graticule-layer',
+            data: geojson,
+            pickable: false,
+            stroked: true,
+            filled: false,
+            lineWidthUnits: 'pixels',
+            lineWidthMinPixels: 0.75,
+            getLineColor: (f) => {
+                if (f.properties?.isEquator || f.properties?.isPrime) {
+                    return [203, 219, 238, 130];
+                }
+                return [175, 195, 220, 65];
+            },
+            getLineWidth: (f) => (f.properties?.isEquator || f.properties?.isPrime ? 1.2 : 0.7),
+            updateTriggers: {
+                getLineColor: geojson
+            }
+        })
+    ];
+}
 
-export const landGeoJsonLayer = new GeoJsonLayer({
-    id: 'land-50m-layer',
-    data: '/data/earth_geojson/ne_50m_land.geojson',
-    pickable: true,
-    stroked: true,
-    filled: true,
-    extruded: false,
-    lineWidthMinPixels: 1.0,
-    getLineColor: [186, 204, 226, 205],
-    getLineWidth: 1
-});
 
-export const coastlineGeoJsonLayer = new GeoJsonLayer({
-    id: 'coastline-50m-layer',
-    data: '/data/earth_geojson/ne_50m_coastline.geojson',
-    pickable: false,
-    stroked: true,
-    filled: false,
-    extruded: false,
-    lineWidthMinPixels: 1.0,
-    getLineColor: [186, 204, 226, 205],
-    getLineWidth: 1
-});
+function createOceanLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'ocean-50m-layer',
+            data: geojson,
+            filled: true,
+            stroked: false,
+            getFillColor: [10, 22, 46, 190]
+        })
+    ];
+}
 
-export const lakesGeoJsonLayer = new GeoJsonLayer({
-    id: 'lakes-50m-layer',
-    data: '/data/earth_geojson/ne_50m_lakes.geojson',
-    pickable: false,
-    stroked: true,
-    filled: true,
-    lineWidthMinPixels: 0.8,
-    getFillColor: [10, 22, 46, 160],
-    getLineColor: [165, 186, 212, 185],
-    getLineWidth: 0.8
-});
+function createLandLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'land-50m-layer',
+            data: geojson,
+            pickable: true,
+            stroked: true,
+            filled: true,
+            extruded: false,
+            lineWidthMinPixels: 1.0,
+            getLineColor: [186, 204, 226, 205],
+            getLineWidth: 1
+        })
+    ];
+}
 
-export const graticuleGeoJsonLayer = new GeoJsonLayer({
-    id: 'graticule-10deg-layer',
-    //data: createGraticuleGeoJson(10, 5),
-    data: createGraticuleGeoJson(10, 1), // sampleStep: 5 -> 1
-    pickable: false,
-    stroked: true,
-    filled: false,
-    lineWidthMinPixels: 0.8,
-    getLineColor: (f) => {
-        if (f.properties?.isEquator || f.properties?.isPrime) {
-            return [203, 219, 238, 130];
-        }
-        return [175, 195, 220, 65];
-    },
-    getLineWidth: (f) => (f.properties?.isEquator || f.properties?.isPrime ? 1.2 : 0.7)
-});
 
-export const baseLayers = [
-    oceanGeoJsonLayer,
-    landGeoJsonLayer,
-    lakesGeoJsonLayer,
-    graticuleGeoJsonLayer
-];
+
+
+
+function createCoastlineLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'coastline-50m-layer',
+            data: geojson,
+            pickable: false,
+            stroked: true,
+            filled: false,
+            extruded: false,
+            lineWidthMinPixels: 1.0,
+            getLineColor: [186, 204, 226, 205],
+            getLineWidth: 1
+        })
+    ];
+}
+
+
+
+
+function createLakesLayers(geojson) {
+    return [
+        new GeoJsonLayer({
+            id: 'lakes-50m-layer',
+            data: geojson,
+            pickable: false,
+            stroked: true,
+            filled: true,
+            lineWidthMinPixels: 0.8,
+            getFillColor: [10, 22, 46, 160],
+            getLineColor: [165, 186, 212, 185],
+            getLineWidth: 0.8
+        })
+    ];
+}
+
+async function fetchJsonSafe(url, label) {
+    if (!url) return null;
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(`${label} HTTP ${res.status}`);
+        return await res.json();
+    } catch (err) {
+        console.warn(`${label} 로드 실패:`, err);
+        return null;
+    }
+}
+
+
+
+export function getBaseLayers() {
+    // 렌더 순서: 격자 -> 국가/해안선
+    return [...geojsonLayers];
+}
+
+
+export function getGraticuleGeoJson() {
+    return graticuleJson;
+}
