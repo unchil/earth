@@ -1065,7 +1065,7 @@ export async function switchAirHeightLevel(deckInstance, nextLevel) {
     await finalizeRender(deckInstance, token, finalLabel);
 }
 
-
+/*
 export async function switchScalarOverlay(deckInstance, nextOverlayType) {
     const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
     const targetOverlay = allowedForFlow.includes(nextOverlayType) ? nextOverlayType : 'off';
@@ -1098,6 +1098,59 @@ export async function switchScalarOverlay(deckInstance, nextOverlayType) {
     // 여기서 1회 호출: 첫 프레임 렌더 완료 확인 후 100% -> 자동 숨김
     await finalizeRender(deckInstance, token, finalLabel);
 
+}
+*/
+
+export async function switchScalarOverlay(deckInstance, nextOverlayType) {
+    const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
+    const targetOverlay = allowedForFlow.includes(nextOverlayType) ? nextOverlayType : 'off';
+
+    const token = ++state.sessionToken;
+    state.overlayType = targetOverlay;
+    state.scalarUnitIndex = 0;
+    state.statusMessage = '';
+
+    // FLOW가 'prog'이고 SCALAR로 'prog_baa'를 선택했을 때 currentTime이 'current'가 아니면 리셋
+    const isProgBaa = state.flowType === 'prog' && targetOverlay === 'prog_baa';
+    const shouldResetTimeToCurrent = isProgBaa && state.currentTime !== 'current';
+    if (shouldResetTimeToCurrent) {
+        state.currentTime = 'current';
+    }
+
+    const handlers = getControlHandlers(deckInstance);
+    renderControlPanel(handlers);
+    renderInspector();
+
+    if (targetOverlay === 'off') {
+        state.scalarTextureData = null;
+        setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
+        renderCombinedLegend();
+        startAnimationLoop(deckInstance, token);
+        return;
+    }
+
+    // 시간이 'current'로 리셋된 경우, Flow(prog_currents)도 'current' 기준으로 다시 동기화
+    if (shouldResetTimeToCurrent) {
+        await fetchFlowData(state.flowType, token, [2, 50]);
+        if (token !== state.sessionToken) return;
+
+        await fetchScalarData(targetOverlay, token, [50, 88]);
+        if (token !== state.sessionToken) return;
+    } else {
+        await fetchScalarData(targetOverlay, token, [2, 82]);
+        if (token !== state.sessionToken) return;
+    }
+
+    renderControlPanel(handlers);
+    renderCombinedLegend();
+    renderInspector();
+    startAnimationLoop(deckInstance, token);
+
+    const flowLabel = `${FLOW_PRESETS[state.flowType]?.label || state.flowType} Flow`;
+    const scalarLabel = `${SCALAR_PRESETS[targetOverlay]?.label || targetOverlay} Scalar`;
+    const finalLabel = shouldResetTimeToCurrent ? `${flowLabel} + ${scalarLabel}` : scalarLabel;
+
+    await finalizeRender(deckInstance, token, finalLabel);
 }
 
 
