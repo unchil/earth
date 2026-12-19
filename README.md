@@ -1,8 +1,7 @@
 # earth
 
 ### Project Origin & Configuration Note
-***"earth" is a project to visualize global weather and ocean conditions.***
-**"earth" is available at https://earth.nullschool.net/.**
+**"earth" is available at https://github.com/cambecc/earth.**
 
 ---
 
