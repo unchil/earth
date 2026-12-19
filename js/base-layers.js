@@ -109,6 +109,7 @@ function createOceanLayers(geojson) {
         new GeoJsonLayer({
             id: 'ocean-50m-layer',
             data: geojson,
+            pickable: true,
             filled: true,
             stroked: false,
             getFillColor: [4, 10, 24, 225]
@@ -140,7 +141,7 @@ function createCoastlineLayers(geojson) {
         new GeoJsonLayer({
             id: 'coastline-50m-layer',
             data: geojson,
-            pickable: false,
+            pickable: true,
             stroked: true,
             filled: false,
             extruded: false,
@@ -159,7 +160,7 @@ function createLakesLayers(geojson) {
         new GeoJsonLayer({
             id: 'lakes-50m-layer',
             data: geojson,
-            pickable: false,
+            pickable: true,
             stroked: true,
             filled: true,
             lineWidthMinPixels: 0.8,

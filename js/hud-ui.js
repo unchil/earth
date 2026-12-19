@@ -10,6 +10,40 @@ import {
     sampleScalarAtLonLat
 } from './flow-config.js';
 
+let lastOnClearInspector = null;
+let navTimeZoneMode = 'utc'; // 'utc' | 'local'
+
+function parseUtcYmdh(timeStr) {
+    if (!/^\d{10}$/.test(timeStr)) return null;
+    const year = Number(timeStr.slice(0, 4));
+    const month = Number(timeStr.slice(4, 6)) - 1;
+    const day = Number(timeStr.slice(6, 8));
+    const hour = Number(timeStr.slice(8, 10));
+    return new Date(Date.UTC(year, month, day, hour, 0, 0));
+}
+
+function formatNavTimeText(rawTime, tzMode = navTimeZoneMode) {
+    if (!rawTime || rawTime === 'current') return 'current';
+
+    // "2026122006 (current)" 같은 형태도 대응
+    const match = String(rawTime).match(/^(\d{10})(.*)$/);
+    if (!match) return String(rawTime);
+
+    const [, ymdh, suffix] = match;
+    const date = parseUtcYmdh(ymdh);
+    if (!date || Number.isNaN(date.getTime())) return String(rawTime);
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const isLocal = tzMode === 'local';
+
+    const year = isLocal ? date.getFullYear() : date.getUTCFullYear();
+    const month = pad2((isLocal ? date.getMonth() : date.getUTCMonth()) + 1);
+    const day = pad2(isLocal ? date.getDate() : date.getUTCDate());
+    const hour = pad2(isLocal ? date.getHours() : date.getUTCHours());
+
+    return `${year}/${month}/${day} ${hour} hour${suffix}`;
+}
+
 function ensureProgressElement() {
     let el = document.getElementById('progress');
     if (!el) {
@@ -177,9 +211,21 @@ function getNavButtonsConfig() {
     ];
 }
 
+/*
 function getActiveTimeDisplayText() {
     if (state.currentTime && /^\d{10}$/.test(state.currentTime)) return state.currentTime;
     return state.refTime ? `${state.refTime} (current)` : 'current';
+}
+ */
+
+function getActiveTimeDisplayText() {
+    if (state.currentTime && /^\d{10}$/.test(state.currentTime)) {
+        return formatNavTimeText(state.currentTime, navTimeZoneMode);
+    }
+    if (state.refTime) {
+        return formatNavTimeText(`${state.refTime} (current)`, navTimeZoneMode);
+    }
+    return 'current';
 }
 
 export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId) {
@@ -189,11 +235,19 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
 
     const navButtons = getNavButtonsConfig();
     const activeTimeText = getActiveTimeDisplayText();
+    const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
+
     const navHtml = `
         <div class="ctrl-group">
             <div class="ctrl-label-row">
                 <label class="ctrl-label">Nav</label>
-                <span class="nav-time-badge">${activeTimeText}</span>
+                <button
+                    type="button"
+                    class="nav-time-badge nav-tz-toggle"
+                    data-tz-mode="${navTimeZoneMode}"
+                    title="클릭하여 UTC / Local 전환"
+                    aria-label="Toggle UTC and Local time"
+                >${tzLabel}:${activeTimeText}</button>
             </div>
             <div class="nav-btn-group" role="group" aria-label="Time Navigation">
                 ${navButtons.map((btn) => {
@@ -227,6 +281,11 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>
     `;
 
+    el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
+        navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
+        renderControlPanel(handlers, containerId);
+    });
+
     el.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
     });
@@ -235,7 +294,17 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
     el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
 }
 
-export function renderInspector(containerId = APP_CONFIG.inspectorId) {
+
+export function renderInspector(containerId = APP_CONFIG.inspectorId, options = {}) {
+    // 첫 번째 인자로 options 객체가 넘어온 경우 처리 (예: renderInspector({ onClear }))
+    if (typeof containerId === 'object' && containerId !== null) {
+        options = containerId;
+        containerId = APP_CONFIG.inspectorId;
+    }
+    if (typeof options.onClear === 'function') {
+        lastOnClearInspector = options.onClear;
+    }
+
     const el = document.getElementById(containerId);
     if (!el) return;
 
@@ -252,7 +321,6 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
     if (state.windTextureData) {
         const flowSample = sampleFlowAtLonLat(state.windTextureData, state.flowType, lon, lat, state.flowUnitIndex);
         if (flowSample) {
-            const unitChips = flowSample.conversions.map((c) => `<span class="unit-chip">${c.formatted}</span>`).join('');
             blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>FLOW · ${flowSample.label}</span></div><div class="inspector-main-val">${flowSample.primary.formatted}</div></div>`);
         }
     }
@@ -260,7 +328,6 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
     if (hasActiveScalar) {
         const scalarSample = sampleScalarAtLonLat(state.scalarTextureData, state.overlayType, lon, lat, state.scalarUnitIndex);
         if (scalarSample) {
-            const unitChips = scalarSample.conversions.map((c) => `<span class="unit-chip">${c.formatted}</span>`).join('');
             blocks.push(`<div class="inspector-section"><div class="inspector-sec-head"><span>SCALAR · ${scalarSample.label}</span></div><div class="inspector-main-val">${scalarSample.primary.formatted}</div></div>`);
         }
     }
@@ -269,5 +336,22 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId) {
         ? blocks.join('<hr class="inspector-divider" />')
         : '<div class="inspector-empty">현재 표시 중인 FLOW/SCALAR 데이터가 없습니다.</div>';
 
-    el.innerHTML = `<div class="inspector-header"><span class="inspector-coord">${formatLatLon(lon, lat)}</span></div><hr class="inspector-divider" />${bodyHtml}`;
+    // 헤더에 닫기(×) 버튼 추가
+    el.innerHTML = `
+        <div class="inspector-header" style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="inspector-coord">${formatLatLon(lon, lat)}</span>
+            <button type="button" class="inspector-clear-btn" aria-label="Clear marker and reset inspector" title="초기화 (ESC)">✕</button>
+        </div>
+        <hr class="inspector-divider" />
+        ${bodyHtml}
+    `;
+
+    el.querySelector('.inspector-clear-btn')?.addEventListener('click', () => {
+        if (lastOnClearInspector) {
+            lastOnClearInspector();
+        } else {
+            state.clickedCoord = null;
+            renderInspector(containerId);
+        }
+    });
 }

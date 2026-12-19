@@ -21,6 +21,27 @@ let currentScalarLayers = [];
 let deckInstance = null;
 let hasPlayedIntroZoom = false;
 
+function isGlobeSurfaceClick(info) {
+    if (!info?.coordinate || info.coordinate.length < 2) return false;
+    const [lon, lat] = info.coordinate;
+    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
+    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return false;
+
+    // deck.gl GlobeView에서 실제 레이어/피킹 정보가 있거나,
+    // base 레이어 id가 매칭되는지 확인 (환경에 따라 info.layer가 null일 수 있으므로 fallback 포함)
+    const layerId = info.layer?.id || '';
+    if (layerId.startsWith('click-marker-')) return false;
+
+    // 만약 빈 배경 클릭 시에도 info.coordinate가 찍히는 버전이라면,
+    // deck.gl의 pickObject 또는 viewport unproject로 구면 교차 여부를 확인합니다.
+    if (info.bitmap?.pixel) {
+        const [r, g, b, a] = info.bitmap.pixel;
+        if (a === 0 && r === 0 && g === 0 && b === 0) return false;
+    }
+
+    return true;
+}
+
 function getScalarGridStep(zoom) {
     if (zoom >= 6) return 0.25;
     if (zoom >= 4) return 0.5;
@@ -119,6 +140,16 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     });
 }
 
+
+// 1. 공통 초기화 함수 추가 및 export
+export function clearClickedPoint(targetDeck = deckInstance) {
+    if (!state.clickedCoord) return;
+    state.clickedCoord = null;
+    renderInspector();
+    syncDeckLayers(targetDeck);
+}
+
+// 2. createDeckInstance 내부 onClick 및 ESC 키 이벤트 수정
 export function createDeckInstance(config = APP_CONFIG) {
     const startViewState = config.introZoom?.enabled
         ? { ...config.initialViewState, zoom: config.introZoom.startZoom }
@@ -134,17 +165,44 @@ export function createDeckInstance(config = APP_CONFIG) {
         onViewStateChange: ({ viewState }) => {
             if (Number.isFinite(viewState?.zoom)) state.zoom = viewState.zoom;
         },
+
         onClick: (info) => {
-            if (!info?.coordinate || info.coordinate.length < 2) return;
-            const [lon, lat] = info.coordinate;
-            if (!Number.isFinite(lon) || !Number.isFinite(lat)) return;
+            // 베이스 지구본(또는 스칼라/플로우 레이어) 위가 아니면 빈 배경으로 간주
+            const hitLayerId = info?.layer?.id;
+            const isHitOnEarth =
+                Boolean(hitLayerId) &&
+                !hitLayerId.startsWith('click-marker-');
+
+            if (!isHitOnEarth) {
+                clearClickedPoint(deckInstance);
+                return;
+            }
+
+            const [lon, lat] = info.coordinate ?? [];
+            if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
+                clearClickedPoint(deckInstance);
+                return;
+            }
+
             state.clickedCoord = { lon, lat };
-            renderInspector();
+            renderInspector({ onClear: () => clearClickedPoint(deckInstance) });
+            syncDeckLayers(deckInstance);
+        }
+
+
+    });
+
+    // ESC 키로 초기화
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            clearClickedPoint(deckInstance);
         }
     });
 
     return deckInstance;
 }
+
+
 
 function startAnimationLoop(targetDeck, token) {
     if (state.rafId !== null) {
