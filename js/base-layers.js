@@ -7,7 +7,6 @@ let loadPromise = null;
 export function loadBaseLayers({
                                    oceanUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_ocean',
                                    landUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_land',
-                                   coastlineUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_coastline',
                                    lakesUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_lakes'
                                } = {}) {
     if (loadPromise) return loadPromise;
@@ -17,7 +16,6 @@ export function loadBaseLayers({
             const [oceanJson, landJson, coastlineJson, lakesJson] = await Promise.all([
                 fetchJsonSafe(oceanUrl, 'Ocean GeoJSON'),
                 fetchJsonSafe(landUrl, 'Land GeoJSON'),
-                fetchJsonSafe(coastlineUrl, 'Coastline GeoJSON'),
                 fetchJsonSafe(lakesUrl, 'Lakes GeoJSON')
             ]);
 
@@ -25,14 +23,12 @@ export function loadBaseLayers({
             const graticuleLayers = graticuleJson ? createGraticuleLayers(graticuleJson) : [];
             const oceanLayers = oceanJson ? createOceanLayers(oceanJson) : [];
             const landLayers = landJson ? createLandLayers(landJson) : [];
-            const coastlineLayers = coastlineJson ? createCoastlineLayers(coastlineJson) : [];
             const lakesLayers = lakesJson ? createLakesLayers(lakesJson) : [];
 
             // 격자를 위에 두려면 순서 조정 고려
             geojsonLayers = [
                 ...oceanLayers,
                 ...landLayers,
-                ...coastlineLayers,
                 ...lakesLayers,
                 ...graticuleLayers
             ];
@@ -88,13 +84,17 @@ function createGraticuleLayers(geojson) {
             filled: false,
             lineWidthUnits: 'pixels',
             lineWidthMinPixels: 0.75,
+            /*
             getLineColor: (f) => {
                 if (f.properties?.isEquator || f.properties?.isPrime) {
                     return [203, 219, 238, 130];
                 }
                 return [175, 195, 220, 65];
             },
-            getLineWidth: (f) => (f.properties?.isEquator || f.properties?.isPrime ? 1.2 : 0.7),
+             */
+            //getLineWidth: (f) => (f.properties?.isEquator || f.properties?.isPrime ? 1.2 : 0.7),
+            getLineColor: (f) => { return [175, 195, 220, 65]; },
+            getLineWidth: (f) =>  { return 0.7; },
             updateTriggers: {
                 getLineColor: geojson
             }
@@ -102,40 +102,7 @@ function createGraticuleLayers(geojson) {
     ];
 }
 
-/*
 
-function createOceanLayers(geojson) {
-    return [
-        new GeoJsonLayer({
-            id: 'ocean-50m-layer',
-            data: geojson,
-            filled: true,
-            stroked: false,
-            getFillColor: [10, 22, 46, 190]
-        })
-    ];
-}
-
-
-
-function createLandLayers(geojson) {
-    return [
-        new GeoJsonLayer({
-            id: 'land-50m-layer',
-            data: geojson,
-            pickable: true,
-            stroked: true,
-            filled: true,
-            extruded: false,
-            lineWidthMinPixels: 1.0,
-            getFillColor: [36, 41, 49, 235],
-            getLineColor: [115, 130, 150, 180],
-            getLineWidth: 1
-        })
-    ];
-}
-
- */
 
 function createOceanLayers(geojson) {
     return [
