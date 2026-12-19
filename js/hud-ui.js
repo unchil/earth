@@ -82,9 +82,7 @@ function renderLegendSection(legend, unitIndex, onSelectUnit) {
     const levelBadge = legend.key === 'air' || (FLOW_SCALAR_MAP.air || []).includes(legend.key)
         ? ` · level: <strong>${state.airLevel}</strong>`
         : '';
-    const metaExtra = legend.particles
-        ? `${legend.typeId}${levelBadge} · style: <strong>${legend.particles.style}</strong> · max: <strong>${legend.particles.maxIntensity} ${legend.unitLabel}</strong>`
-        : `${legend.typeId}${levelBadge}`;
+
 
     return {
         html: `
@@ -92,17 +90,20 @@ function renderLegendSection(legend, unitIndex, onSelectUnit) {
                 <div class="legend-header">
                     <div>
                         <div class="legend-title">${legend.title}</div>
-                        <div class="legend-meta">${metaExtra}</div>
                     </div>
                     <div class="unit-group">${unitButtons}</div>
                 </div>
                 <p class="legend-summary">${legend.summary}</p>
                 <div class="gradient-bar" style="background:${legend.cssGradient};"></div>
                 <div class="ticks-row">${tickItems}</div>
+                
+                
                 <div class="bounds-footer">
-                    <span>Bounds: ${legend.convertedBounds[0]} ~ ${legend.convertedBounds[1]} ${legend.unitLabel}</span>
+                    
                     ${legend.particleCount ? `<span>Particles: ${legend.particleCount.toLocaleString()}</span>` : '<span>Scalar Field</span>'}
                 </div>
+                
+                
             </div>
         `,
         bindEvents(blockEl) {

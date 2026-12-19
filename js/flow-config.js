@@ -34,11 +34,7 @@ export const FLOW_PRESETS = {
                 [100, [205, 30, 75]]
             ]
         },
-        particles: {
-            velocityScale: 1 / 60000,
-            maxIntensity: 32,
-            style: 'trail'
-        },
+
         particleCount: 300000,
         trailSegments: 2,
         speedFactor: 0.03,
@@ -80,11 +76,7 @@ export const FLOW_PRESETS = {
                 [2.5, [165, 20, 95]]
             ]
         },
-        particles: {
-            velocityScale: 1 / 4400,
-            maxIntensity: 1.4,
-            style: 'pulse'
-        },
+
         particleCount: 3000000,
         trailSegments: 2,
         speedFactor: 0.03,
@@ -125,11 +117,7 @@ export const FLOW_PRESETS = {
                 [1.5,  [215, 30, 75]]
             ]
         },
-        particles: {
-            velocityScale: 1 / 4400,
-            maxIntensity: 0.9,
-            style: 'arrow'
-        },
+
         particleCount: 3000000,
         trailSegments: 2,
         speedFactor: 0.03,
@@ -167,11 +155,7 @@ export const FLOW_PRESETS = {
                 [1.2,  [210, 35, 70]]
             ]
         },
-        particles: {
-            velocityScale: 1 / 12000,
-            maxIntensity: 0.8,
-            style: 'stress'
-        },
+
         particleCount: 3000000,
         trailSegments: 1,
         speedFactor: 0.5,
@@ -629,7 +613,6 @@ export function buildLegendModelFromPreset(preset, unitIndex = 0, mode = 'flow')
             Number(unit.conversion(maxBound).toFixed(unit.precision))
         ],
         cssGradient: `linear-gradient(90deg, ${cssStops.join(', ')})`,
-        particles: preset.particles ? { ...preset.particles } : null,
         particleCount: preset.particleCount ?? null,
         ticks
     };
