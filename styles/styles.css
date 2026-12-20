@@ -402,6 +402,59 @@ body {
 }
 
 
+.nav-btn[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    width: max-content;
+    max-width: 240px;
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f1f5f9;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    line-height: 1.35;
+    white-space: normal;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 1000;
+}
+
+.nav-btn[data-tooltip]:hover::after,
+.nav-btn[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* NAV · PARTICLE COUNT 등 모든 .nav-btn-group의 양 끝 버튼 경계 클램핑 */
+.nav-btn-group .nav-btn:first-child[data-tooltip]::after {
+    left: 0;
+    transform: translateY(4px);
+    text-align: left;
+}
+.nav-btn-group .nav-btn:first-child[data-tooltip]:hover::after,
+.nav-btn-group .nav-btn:first-child[data-tooltip]:focus-visible::after {
+    transform: translateY(0);
+}
+
+.nav-btn-group .nav-btn:last-child[data-tooltip]::after {
+    left: auto;
+    right: 0;
+    transform: translateY(4px);
+    text-align: right;
+}
+.nav-btn-group .nav-btn:last-child[data-tooltip]:hover::after,
+.nav-btn-group .nav-btn:last-child[data-tooltip]:focus-visible::after {
+    transform: translateY(0);
+}
+
+
 .ctrl-label-row {
     display: flex;
     align-items: center;
@@ -479,4 +532,56 @@ body {
 }
 .status-note:empty {
     display: none;
+}
+
+.particle-btn-group .particle-btn {
+    font-size: 11px;
+    padding: 4px 2px;
+    white-space: nowrap;
+}
+/* 기존 .nav-btn::after 를 아래처럼 보완 */
+.nav-btn[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    padding: 4px 8px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f1f5f9;
+    font-size: 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    z-index: 1000;
+}
+
+.nav-btn[data-tooltip]:hover::after,
+.nav-btn[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+/* 양 끝 버튼(300K, 1.5M)이 패널 좌우 경계를 살짝 넘는 경우 대비 */
+.particle-btn-group .particle-btn:first-child[data-tooltip]::after {
+    left: 0;
+    transform: translateX(0) translateY(4px);
+}
+.particle-btn-group .particle-btn:first-child[data-tooltip]:hover::after,
+.particle-btn-group .particle-btn:first-child[data-tooltip]:focus-visible::after {
+    transform: translateX(0) translateY(0);
+}
+
+.particle-btn-group .particle-btn:last-child[data-tooltip]::after {
+    left: auto;
+    right: 0;
+    transform: translateX(0) translateY(4px);
+}
+.particle-btn-group .particle-btn:last-child[data-tooltip]:hover::after,
+.particle-btn-group .particle-btn:last-child[data-tooltip]:focus-visible::after {
+    transform: translateX(0) translateY(0);
 }

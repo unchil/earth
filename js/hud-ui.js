@@ -1,5 +1,5 @@
-import { APP_CONFIG, FLOW_PRESETS, SCALAR_PRESETS } from './app-config.js';
-import {  AIR_HEIGHT_LEVELS, FLOW_SCALAR_MAP } from './constants.js';
+import { APP_CONFIG, FLOW_PRESETS, SCALAR_PRESETS  } from './app-config.js';
+import {  AIR_HEIGHT_LEVELS, FLOW_SCALAR_MAP, PARTICLE_COUNT_OPTIONS } from './constants.js';
 import { state } from './app-state.js';
 import { formatLatLon, normalizeLon180, shiftTimeString } from './time-url-utils.js';
 import {
@@ -225,7 +225,7 @@ function getActiveTimeDisplayText() {
 }
 
 export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId) {
-    const { onSelectNav, onSelectFlow, onSelectHeight, onSelectOverlay } = handlers;
+    const { onSelectNav, onSelectParticleCount, onSelectFlow, onSelectHeight, onSelectOverlay } = handlers;
     const el = document.getElementById(containerId);
     if (!el) return;
 
@@ -256,6 +256,36 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         </div>
     `;
 
+    // --- 추가: 현재 Flow의 particleCount 기준 버튼 그룹 ---
+    const currentParticleCount = FLOW_PRESETS[state.flowType]?.particleCount ?? 300000;
+
+
+    const particleCountHtml = `
+    <div class="ctrl-group">
+        <div class="ctrl-label-row">
+            <label class="ctrl-label">Particle Count</label>
+            <span class="nav-time-badge">${currentParticleCount.toLocaleString()}</span>
+        </div>
+        <div class="nav-btn-group particle-btn-group" role="group" aria-label="Particle Count">
+            ${PARTICLE_COUNT_OPTIONS.map((opt) => {
+        const isActive = currentParticleCount === opt.value ? 'active' : '';
+        const tooltipText = `${opt.value.toLocaleString()} particles`;
+        return `
+                    <button
+                        type="button"
+                        class="nav-btn particle-btn ${isActive}"
+                        data-count="${opt.value}"
+                        data-tooltip="${tooltipText}"
+                        aria-label="${tooltipText}"
+                    >${opt.label}</button>
+                `;
+    }).join('')}
+        </div>
+    </div>
+`;
+
+
+
     const flowOptions = Object.keys(FLOW_PRESETS)
         .map((key) => `<option value="${key}" ${state.flowType === key ? 'selected' : ''}>${FLOW_PRESETS[key].label || key}</option>`)
         .join('');
@@ -273,6 +303,7 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
 
     el.innerHTML = `
         ${navHtml}
+        ${particleCountHtml}
         <div class="ctrl-group"><label class="ctrl-label" for="flow-select">Flow</label><select id="flow-select" class="ctrl-select">${flowOptions}</select></div>
         ${heightGroupHtml}
         <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>`
@@ -284,9 +315,28 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         renderControlPanel(handlers, containerId);
     });
 
+    /*
     el.querySelectorAll('.nav-btn').forEach((btn) => {
         btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
     });
+
+     */
+
+    el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
+        btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
+    });
+
+    // --- 추가: Particle Count 버튼 클릭 이벤트 ---
+    el.querySelectorAll('.particle-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextCount = Number(btn.getAttribute('data-count'));
+            if (typeof onSelectParticleCount === 'function') {
+                onSelectParticleCount(nextCount);
+            }
+        });
+    });
+
+
     el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
     el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
