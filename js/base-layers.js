@@ -1,14 +1,15 @@
 import { GeoJsonLayer } from '@deck.gl/layers';
+import { BASE_TOPO_ENDPOINT } from './constants.js';
 
 let geojsonLayers = [];
 let graticuleJson = null;
 let loadPromise = null;
 
 export function loadBaseLayers({
-                                   oceanUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_ocean',
-                                   landUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_land',
-                                   lakesUrl = 'http://192.168.55.6:7788/earth/topo?name=ne_50m_lakes'
-                               } = {}) {
+   oceanUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_ocean`,
+   landUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_land`,
+   lakesUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_lakes`
+} = {}) {
     if (loadPromise) return loadPromise;
 
     loadPromise = (async () => {

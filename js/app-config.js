@@ -17,7 +17,7 @@ export const APP_CONFIG = {
     introZoom: { enabled: true, startZoom: 0.35, targetZoom: 2.2, durationMs: 1800 }
 };
 
-export const CACHE_TTL_MS = 3 * 60 * 60 * 1000;
+
 
 
 // --- 데이터 종류('air' | 'prog' |'diag' | 'flux')별 설정 프리셋 ---

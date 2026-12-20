@@ -13,3 +13,9 @@ export const FLOW_SCALAR_MAP = {
     ],
     flux: ['off', 'flux_siconc', 'flux_sithick', 'flux_slhtf', 'flux_ishf']
 };
+
+export const BASE_TOPO_ENDPOINT = 'http://192.168.55.6:7788/earth/topo';
+export const BASE_ENV_ENDPOINT = 'http://192.168.55.6:7788/earth/env';
+export  const BASE_ENV_URL = `${BASE_ENV_ENDPOINT}?time=current`;
+
+export const CACHE_TTL_MS = 3 * 60 * 60 * 1000;

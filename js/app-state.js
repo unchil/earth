@@ -1,4 +1,5 @@
-import { APP_CONFIG, CACHE_TTL_MS } from './app-config.js';
+import { APP_CONFIG } from './app-config.js';
+import {  CACHE_TTL_MS } from './constants.js';
 
 export const state = {
     flowType: APP_CONFIG.defaultFlowType,

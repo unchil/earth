@@ -1,18 +1,16 @@
 
-import { FLOW_SCALAR_MAP } from './constants.js';
+import { FLOW_SCALAR_MAP, BASE_ENV_ENDPOINT, BASE_ENV_URL } from './constants.js';
 
-const BASE_ENV_ENDPOINT = 'http://192.168.55.6:7788/earth/env';
-const BASE_ENV_URL = `${BASE_ENV_ENDPOINT}?time=current`;
 const FLOW_KEYS = Object.keys(FLOW_SCALAR_MAP);
 
 
 export function buildEnvUrl({
-                                time = 'current',
-                                mode,
-                                type,
-                                surface = 'surface',
-                                level = 'level'
-                            }) {
+    time = 'current',
+    mode,
+    type,
+    surface = 'surface',
+    level = 'level'
+}) {
     const params = new URLSearchParams({
         time,
         mode,
