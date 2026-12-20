@@ -47,8 +47,6 @@ export const particleUniforms = {
             float uCycleDuration;
             float uTrailWidth;
             float uOpacity;
-            float uDataType;
-            float uStyleCode;
             float uVelocityScale;
             float uMaxIntensity;
             vec2 uScaleBounds;
@@ -66,8 +64,6 @@ export const particleUniforms = {
             float uCycleDuration;
             float uTrailWidth;
             float uOpacity;
-            float uDataType;
-            float uStyleCode;
             float uVelocityScale;
             float uMaxIntensity;
             vec2 uScaleBounds;
@@ -84,8 +80,6 @@ export const particleUniforms = {
         uCycleDuration: 'f32',
         uTrailWidth: 'f32',
         uOpacity: 'f32',
-        uDataType: 'f32',
-        uStyleCode: 'f32',
         uVelocityScale: 'f32',
         uMaxIntensity: 'f32',
         uScaleBounds: 'vec2<f32>',
@@ -163,16 +157,6 @@ float computeIntensityAlpha(float speed, float lifeNorm, float segT) {
     float aMax = particleTrail.uAlphaRange.y;
     float maxI = max(particleTrail.uMaxIntensity, 0.0001);
     float intensityRatio = clamp(speed / maxI, 0.0, 1.0);
-
-    // styleCode: 0 = trail, 1 = pulse, 2 = stress
-    //if (abs(particleTrail.uStyleCode - 1.0) < 0.25) {
-    //    float pulseWave = 0.65 + 0.35 * sin(lifeNorm * 12.5663706 - segT * 4.0);
-    //    return mix(aMin, aMax, intensityRatio) * pulseWave;
-    //}
-    //if (abs(particleTrail.uStyleCode - 2.0) < 0.25) {
-    //    float stressBoost = pow(intensityRatio, 0.7);
-    //    return mix(aMin * 0.7, min(1.15, aMax * 1.15), stressBoost);
-    //}
 
     vec4 th = particleTrail.uSpeedThresholds;
     if (speed < th.x) return aMin;

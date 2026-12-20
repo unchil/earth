@@ -92,8 +92,6 @@ export class ParticleTrailGlobeLayer extends Layer {
                 uCycleDuration: props.cycleDuration ?? preset.cycleDuration,
                 uTrailWidth: props.trailWidth ?? preset.trailWidth,
                 uOpacity: props.opacity ?? preset.opacity,
-                uDataType: preset.dataTypeCode,
-                uStyleCode: preset.styleCode,
                 uVelocityScale: preset.particles?.velocityScale ?? (1 / 60000),
                 uMaxIntensity: preset.particles?.maxIntensity ?? 17,
                 uScaleBounds: preset.scale?.bounds ?? [0, 1],

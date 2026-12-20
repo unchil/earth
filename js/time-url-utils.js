@@ -1,3 +1,71 @@
+
+import { FLOW_SCALAR_MAP } from './constants.js';
+
+const BASE_ENV_ENDPOINT = 'http://192.168.55.6:7788/earth/env';
+const BASE_ENV_URL = `${BASE_ENV_ENDPOINT}?time=current`;
+const FLOW_KEYS = Object.keys(FLOW_SCALAR_MAP);
+
+
+export function buildEnvUrl({
+                                time = 'current',
+                                mode,
+                                type,
+                                surface = 'surface',
+                                level = 'level'
+                            }) {
+    const params = new URLSearchParams({
+        time,
+        mode,
+        type,
+        surface,
+        level
+    });
+    return `${BASE_ENV_ENDPOINT}?${params.toString()}`;
+}
+
+function inferModeFromScalarKey(scalarKey) {
+    const prefix = scalarKey.split('_')[0];
+    return FLOW_SCALAR_MAP[prefix] ? prefix : 'air';
+}
+
+export function buildFlowDataUrls(flowKeys = FLOW_KEYS, defaultAirLevel = '1000hPa') {
+    return Object.fromEntries(
+        flowKeys.map((flowKey) => {
+            const isAir = flowKey === 'air';
+            return [
+                flowKey,
+                buildEnvUrl({
+                    mode: flowKey,
+                    type: `${flowKey}_currents`,
+                    surface: isAir ? 'isobaric' : 'surface',
+                    level: isAir ? defaultAirLevel : 'level'
+                })
+            ];
+        })
+    );
+}
+
+export function buildScalarDataUrls(flowScalarMap = FLOW_SCALAR_MAP, defaultAirLevel = '1000hPa') {
+    const entries = [];
+    for (const [flowKey, scalarKeys] of Object.entries(flowScalarMap)) {
+        for (const scalarKey of scalarKeys) {
+            if (scalarKey === 'off') continue;
+            const mode = FLOW_SCALAR_MAP[flowKey] ? flowKey : inferModeFromScalarKey(scalarKey);
+            const isAir = mode === 'air';
+            entries.push([
+                scalarKey,
+                buildEnvUrl({
+                    mode,
+                    type: scalarKey,
+                    surface: isAir ? 'isobaric' : 'surface',
+                    level: isAir ? defaultAirLevel : 'level'
+                })
+            ]);
+        }
+    }
+    return Object.fromEntries(entries);
+}
+
 export function buildUrlWithParam(rawUrl, key, value) {
     if (!rawUrl || !value) return rawUrl;
     try {

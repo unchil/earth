@@ -1,4 +1,5 @@
-import { APP_CONFIG, FLOW_SCALAR_MAP } from './app-config.js';
+import { APP_CONFIG, FLOW_PRESETS, SCALAR_PRESETS } from './app-config.js';
+import { FLOW_SCALAR_MAP } from './constants.js';
 import {
     getCachedUrlEntry,
     inFlightUrlRequests,
@@ -8,8 +9,6 @@ import {
 import { buildUrlWithLevel, buildUrlWithTime, extractRefTimeFromJson } from './time-url-utils.js';
 import { setProgress } from './hud-ui.js';
 import {
-    FLOW_PRESETS,
-    SCALAR_PRESETS,
     buildScalarTexturePayload,
     buildWindTexturePayload,
     resolveFlowType

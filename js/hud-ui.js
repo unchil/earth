@@ -1,9 +1,8 @@
-import { AIR_HEIGHT_LEVELS, APP_CONFIG, FLOW_SCALAR_MAP } from './app-config.js';
+import { APP_CONFIG, FLOW_PRESETS, SCALAR_PRESETS } from './app-config.js';
+import {  AIR_HEIGHT_LEVELS, FLOW_SCALAR_MAP } from './constants.js';
 import { state } from './app-state.js';
 import { formatLatLon, normalizeLon180, shiftTimeString } from './time-url-utils.js';
 import {
-    FLOW_PRESETS,
-    SCALAR_PRESETS,
     buildLegendModel,
     buildScalarLegendModel,
     sampleFlowAtLonLat,
