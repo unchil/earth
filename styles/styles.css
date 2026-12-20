@@ -29,21 +29,47 @@ body {
     border: 1px solid rgba(148, 163, 184, 0.25);
     backdrop-filter: blur(6px);
 }
+
+
 #controls {
-    position: absolute;
+    position: fixed;
     top: 16px;
     right: 16px;
-    z-index: 1;
-    width: 340px;
-    max-width: calc(100vw - 32px);
-    padding: 12px 14px;
-    border-radius: 10px;
-    background: rgba(15, 23, 42, 0.86);
-    color: #e2e8f0;
-    font-size: 12px;
-    border: 1px solid rgba(148, 163, 184, 0.25);
-    backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    gap: 12px; /* 두 패널 사이의 간격 */
+    width: 300px;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+    z-index: 20;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
 }
+
+.ctrl-panel {
+    background: rgba(13, 18, 28, 0.85);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ctrl-panel-header {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(148, 163, 184, 0.9);
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.15);
+}
+
+
 .ctrl-group {
     margin-bottom: 10px;
 }
@@ -584,4 +610,36 @@ body {
 .particle-btn-group .particle-btn:last-child[data-tooltip]:hover::after,
 .particle-btn-group .particle-btn:last-child[data-tooltip]:focus-visible::after {
     transform: translateX(0) translateY(0);
+}
+
+.ctrl-panel-toggle {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    text-align: left;
+    padding: 0 0 6px;
+}
+
+.ctrl-panel.is-collapsed .ctrl-panel-toggle {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+
+.ctrl-panel-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.ctrl-panel-body[hidden] {
+    display: none;
+}
+
+.ctrl-toggle-icon {
+    font-size: 12px;
+    line-height: 1;
+    color: rgba(148, 163, 184, 0.9);
 }

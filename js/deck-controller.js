@@ -192,29 +192,6 @@ export async function switchScalarOverlay(targetDeck, nextOverlayType) {
 }
 
 
-/*
-function isGlobeSurfaceClick(info) {
-    if (!info?.coordinate || info.coordinate.length < 2) return false;
-    const [lon, lat] = info.coordinate;
-    if (!Number.isFinite(lon) || !Number.isFinite(lat)) return false;
-    if (Math.abs(lat) > 90 || Math.abs(lon) > 180) return false;
-
-    // deck.gl GlobeView에서 실제 레이어/피킹 정보가 있거나,
-    // base 레이어 id가 매칭되는지 확인 (환경에 따라 info.layer가 null일 수 있으므로 fallback 포함)
-    const layerId = info.layer?.id || '';
-    if (layerId.startsWith('click-marker-')) return false;
-
-    // 만약 빈 배경 클릭 시에도 info.coordinate가 찍히는 버전이라면,
-    // deck.gl의 pickObject 또는 viewport unproject로 구면 교차 여부를 확인합니다.
-    if (info.bitmap?.pixel) {
-        const [r, g, b, a] = info.bitmap.pixel;
-        if (a === 0 && r === 0 && g === 0 && b === 0) return false;
-    }
-
-    return true;
-}
-
- */
 
 function getScalarGridStep(zoom) {
     if (zoom >= 6) return 0.25;
@@ -302,28 +279,36 @@ function handleSelectParticleCount(targetDeck, nextCount) {
 
 
 
+function handleSelectTrailSegments(targetDeck, nextSegments) {
+    const preset = FLOW_PRESETS[state.flowType];
+    if (!preset || preset.trailSegments === nextSegments) return;
 
+    preset.trailSegments = nextSegments;
+    renderControlPanel(getControlHandlers(targetDeck));
+    syncDeckLayers(targetDeck);
+}
+
+function handleChangeFlowSlider(key, nextValue) {
+    const preset = FLOW_PRESETS[state.flowType];
+    if (!preset || !Number.isFinite(nextValue)) return;
+    preset[key] = nextValue;
+}
 
 export function getControlHandlers(targetDeck = deckInstance) {
     return {
         onSelectNav: (navId, offsetHours) => switchTimeNav(targetDeck, navId, offsetHours),
-        onSelectParticleCount:(f) => handleSelectParticleCount(targetDeck,  f),
+        onSelectParticleCount: (c) => handleSelectParticleCount(targetDeck, c),
+        onSelectTrailSegments: (s) => handleSelectTrailSegments(targetDeck, s),
+        onChangeFlowSlider: (key, val) => handleChangeFlowSlider(key, val),
         onSelectFlow: (f) => switchFlowType(targetDeck, f),
         onSelectHeight: (h) => switchAirHeightLevel(targetDeck, h),
         onSelectOverlay: (o) => switchScalarOverlay(targetDeck, o)
     };
 }
 
-/*
-const controlHandlers = {
-    onSelectNav: handleSelectNav,
-    onSelectParticleCount: handleSelectParticleCount, // 추가
-    onSelectFlow: handleSelectFlow,
-    onSelectHeight: handleSelectHeight,
-    onSelectOverlay: handleSelectOverlay
-};
 
- */
+
+
 
 export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     const intro = config.introZoom;
@@ -485,187 +470,3 @@ async function finalizeRender(targetDeck, token, label) {
     }, 500);
 }
 
-
-/*
-export async function switchTimeNav(targetDeck, navId, offsetHours) {
-    const isProgBaa = state.flowType === 'prog' && state.overlayType === 'prog_baa';
-    state.currentTime = (isProgBaa || navId === 'current' || offsetHours === 0)
-        ? 'current'
-        : shiftTimeString(getNavAnchorTime(), offsetHours);
-
-    const token = ++state.sessionToken;
-    state.statusMessage = '';
-    state.windTextureData = null;
-    currentFlowLayers = [];
-
-    const handlers = getControlHandlers(targetDeck);
-    renderControlPanel(handlers);
-    renderCombinedLegend();
-    renderInspector();
-
-    const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
-    const hasScalar = state.overlayType !== 'off' && allowedForFlow.includes(state.overlayType);
-
-    await fetchFlowData(state.flowType, token, hasScalar ? [2, 55] : [2, 85], () => {
-        currentFlowLayers = [];
-    });
-    if (token !== state.sessionToken) return;
-    if (hasScalar) {
-        await fetchScalarData(state.overlayType, token, [55, 88], () => {
-            currentScalarLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-    }
-
-    renderControlPanel(handlers);
-    renderCombinedLegend();
-    renderInspector();
-    startAnimationLoop(targetDeck, token);
-
-    const flowLabel = `${FLOW_PRESETS[state.flowType]?.label || state.flowType} Flow`;
-    const scalarLabel = hasScalar ? `${SCALAR_PRESETS[state.overlayType]?.label || state.overlayType} Scalar` : '';
-    await finalizeRender(targetDeck, token, hasScalar ? `${flowLabel} + ${scalarLabel}` : flowLabel);
-}
-
- */
-/*
-export async function switchFlowType(targetDeck, nextFlowType) {
-    const token = ++state.sessionToken;
-    state.flowType = nextFlowType;
-    state.flowUnitIndex = 0;
-    state.statusMessage = '';
-    state.windTextureData = null;
-    currentFlowLayers = [];
-
-    const allowedForFlow = FLOW_SCALAR_MAP[nextFlowType] || ['off'];
-    if (!allowedForFlow.includes(state.overlayType)) {
-        state.overlayType = 'off';
-        state.scalarTextureData = null;
-        state.scalarUnitIndex = 0;
-        currentScalarLayers = [];
-    }
-
-    const handlers = getControlHandlers(targetDeck);
-    renderControlPanel(handlers);
-    renderCombinedLegend();
-    renderInspector();
-
-    const hasScalar = state.overlayType !== 'off' && allowedForFlow.includes(state.overlayType);
-    await fetchFlowData(nextFlowType, token, hasScalar ? [2, 55] : [2, 85], () => {
-        currentFlowLayers = [];
-    });
-    if (token !== state.sessionToken) return;
-    if (hasScalar) {
-        await fetchScalarData(state.overlayType, token, [55, 88], () => {
-            currentScalarLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-    }
-
-    renderCombinedLegend();
-    renderInspector();
-    startAnimationLoop(targetDeck, token);
-
-    const flowLabel = `${FLOW_PRESETS[nextFlowType]?.label || nextFlowType} Flow`;
-    const scalarLabel = hasScalar ? `${SCALAR_PRESETS[state.overlayType]?.label || state.overlayType} Scalar` : '';
-    await finalizeRender(targetDeck, token, hasScalar ? `${flowLabel} + ${scalarLabel}` : flowLabel);
-}
-
- */
-
-/*
-export async function switchAirHeightLevel(targetDeck, nextLevel) {
-    if (!AIR_HEIGHT_LEVELS.includes(nextLevel)) return;
-
-    const token = ++state.sessionToken;
-    state.airLevel = nextLevel;
-    state.statusMessage = '';
-    state.windTextureData = null;
-    currentFlowLayers = [];
-
-    const handlers = getControlHandlers(targetDeck);
-    renderControlPanel(handlers);
-    renderCombinedLegend();
-    renderInspector();
-
-    const allowedAirScalars = (FLOW_SCALAR_MAP.air || []).filter((k) => k !== 'off');
-    const hasScalar = state.overlayType !== 'off' && allowedAirScalars.includes(state.overlayType);
-
-    await fetchFlowData('air', token, hasScalar ? [2, 55] : [2, 85], () => {
-        currentFlowLayers = [];
-    });
-    if (token !== state.sessionToken) return;
-    if (hasScalar) {
-        await fetchScalarData(state.overlayType, token, [55, 88], () => {
-            currentScalarLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-    }
-
-    renderCombinedLegend();
-    renderInspector();
-    startAnimationLoop(targetDeck, token);
-
-    const flowLabel = `${FLOW_PRESETS.air?.label || 'air'} (${nextLevel}) Flow`;
-    const scalarLabel = hasScalar ? `${SCALAR_PRESETS[state.overlayType]?.label || state.overlayType} Scalar` : '';
-    await finalizeRender(targetDeck, token, hasScalar ? `${flowLabel} + ${scalarLabel}` : flowLabel);
-}
-
- */
-
-/*
-export async function switchScalarOverlay(targetDeck, nextOverlayType) {
-    const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
-    const targetOverlay = allowedForFlow.includes(nextOverlayType) ? nextOverlayType : 'off';
-
-    const token = ++state.sessionToken;
-    state.overlayType = targetOverlay;
-    state.scalarUnitIndex = 0;
-    state.statusMessage = '';
-
-    const isProgBaa = state.flowType === 'prog' && targetOverlay === 'prog_baa';
-    const shouldResetTimeToCurrent = isProgBaa && state.currentTime !== 'current';
-    if (shouldResetTimeToCurrent) state.currentTime = 'current';
-
-    const handlers = getControlHandlers(targetDeck);
-    renderControlPanel(handlers);
-    renderInspector();
-
-    if (targetOverlay === 'off') {
-        state.scalarTextureData = null;
-        currentScalarLayers = [];
-        setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
-        renderCombinedLegend();
-        startAnimationLoop(targetDeck, token);
-        return;
-    }
-
-    if (shouldResetTimeToCurrent) {
-        state.windTextureData = null;
-        currentFlowLayers = [];
-        await fetchFlowData(state.flowType, token, [2, 50], () => {
-            currentFlowLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-        await fetchScalarData(targetOverlay, token, [50, 88], () => {
-            currentScalarLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-    } else {
-        await fetchScalarData(targetOverlay, token, [2, 82], () => {
-            currentScalarLayers = [];
-        });
-        if (token !== state.sessionToken) return;
-    }
-
-    renderControlPanel(handlers);
-    renderCombinedLegend();
-    renderInspector();
-    startAnimationLoop(targetDeck, token);
-
-    const flowLabel = `${FLOW_PRESETS[state.flowType]?.label || state.flowType} Flow`;
-    const scalarLabel = `${SCALAR_PRESETS[targetOverlay]?.label || targetOverlay} Scalar`;
-    await finalizeRender(targetDeck, token, shouldResetTimeToCurrent ? `${flowLabel} + ${scalarLabel}` : scalarLabel);
-}
-
- */

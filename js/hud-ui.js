@@ -1,5 +1,4 @@
 import { APP_CONFIG, FLOW_PRESETS, SCALAR_PRESETS  } from './app-config.js';
-import {  AIR_HEIGHT_LEVELS, FLOW_SCALAR_MAP, PARTICLE_COUNT_OPTIONS } from './constants.js';
 import { state } from './app-state.js';
 import { formatLatLon, normalizeLon180, shiftTimeString } from './time-url-utils.js';
 import {
@@ -9,8 +8,18 @@ import {
     sampleScalarAtLonLat
 } from './flow-config.js';
 
+import {
+    AIR_HEIGHT_LEVELS,
+    FLOW_SCALAR_MAP,
+    PARTICLE_COUNT_OPTIONS,
+    TRAIL_SEGMENT_OPTIONS,
+    FLOW_SLIDER_CONTROLS
+} from './constants.js';
+
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
+let isParticlePanelOpen = true; // true: 펼침, false: 접힘
+
 
 function parseUtcYmdh(timeStr) {
     if (!/^\d{10}$/.test(timeStr)) return null;
@@ -225,9 +234,21 @@ function getActiveTimeDisplayText() {
 }
 
 export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId) {
-    const { onSelectNav, onSelectParticleCount, onSelectFlow, onSelectHeight, onSelectOverlay } = handlers;
+
+    const {
+        onSelectNav,
+        onSelectParticleCount,
+        onSelectTrailSegments,
+        onChangeFlowSlider,
+        onSelectFlow,
+        onSelectHeight,
+        onSelectOverlay
+    } = handlers;
+
     const el = document.getElementById(containerId);
     if (!el) return;
+
+    const currentPreset = FLOW_PRESETS[state.flowType] || {};
 
     const navButtons = getNavButtonsConfig();
     const activeTimeText = getActiveTimeDisplayText();
@@ -284,6 +305,52 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
     </div>
 `;
 
+    // --- 추가: Trail Segments 그룹 버튼 ---
+    const currentSegments = currentPreset.trailSegments ?? 2;
+    const trailSegmentsHtml = `
+        <div class="ctrl-group">
+            <div class="ctrl-label-row">
+                <label class="ctrl-label">Trail Segments</label>
+                <span class="nav-time-badge">${currentSegments}</span>
+            </div>
+            <div class="nav-btn-group" role="group" aria-label="Trail Segments">
+                ${TRAIL_SEGMENT_OPTIONS.map((opt) => {
+        const isActive = currentSegments === opt.value ? 'active' : '';
+        return `
+                        <button
+                            type="button"
+                            class="nav-btn segment-btn ${isActive}"
+                            data-segments="${opt.value}"
+                        >${opt.label}</button>
+                    `;
+    }).join('')}
+            </div>
+        </div>
+    `;
+
+    // --- 추가: Uniform 기반 슬라이더 그룹 ---
+    const slidersHtml = FLOW_SLIDER_CONTROLS.map((ctrl) => {
+        const val = currentPreset[ctrl.key] ?? ctrl.min;
+        return `
+            <div class="ctrl-group">
+                <div class="ctrl-label-row">
+                    <label class="ctrl-label" for="slider-${ctrl.key}">${ctrl.label}</label>
+                    <span class="nav-time-badge" id="val-${ctrl.key}">${ctrl.format(val)}</span>
+                </div>
+                <input
+                    id="slider-${ctrl.key}"
+                    class="ctrl-slider"
+                    type="range"
+                    data-key="${ctrl.key}"
+                    min="${ctrl.min}"
+                    max="${ctrl.max}"
+                    step="${ctrl.step}"
+                    value="${val}"
+                />
+            </div>
+        `;
+    }).join('');
+
 
 
     const flowOptions = Object.keys(FLOW_PRESETS)
@@ -301,26 +368,79 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
     const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
 
 
+    // 1) 데이터 / 시간 제어 그룹 (NAV, FLOW, HEIGHT, SCALAR)
+    const dataControlsHtml = `
+        <div class="ctrl-panel ctrl-panel-data">
+            <div class="ctrl-panel-header">Data & Time</div>
+            ${navHtml}
+            <div class="ctrl-group">
+                <label class="ctrl-label" for="flow-select">Flow</label>
+                <select id="flow-select" class="ctrl-select">${flowOptions}</select>
+            </div>
+            ${heightGroupHtml}
+            <div class="ctrl-group">
+                <label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label>
+                <select id="scalar-select" class="ctrl-select">${scalarOptions}</select>
+            </div>
+        </div>
+    `;
+
+    // 2) 파티클 렌더링 제어 그룹 (PARTICLE COUNT, TRAIL SEGMENTS, Sliders)
+    const particleControlsHtml = `
+        <div class="ctrl-panel ctrl-panel-particle ${isParticlePanelOpen ? 'is-open' : 'is-collapsed'}">
+            <button
+                type="button"
+                class="ctrl-panel-header ctrl-panel-toggle"
+                aria-expanded="${isParticlePanelOpen}"
+                aria-controls="particle-panel-body"
+            >
+                <span>Particle Appearance</span>
+                <span class="ctrl-toggle-icon" aria-hidden="true">${isParticlePanelOpen ? '▾' : '▸'}</span>
+            </button>
+            <div id="particle-panel-body" class="ctrl-panel-body" ${isParticlePanelOpen ? '' : 'hidden'}>
+                ${particleCountHtml}
+                ${trailSegmentsHtml}
+                ${slidersHtml}
+            </div>
+        </div>
+    `;
+
     el.innerHTML = `
-        ${navHtml}
-        ${particleCountHtml}
-        <div class="ctrl-group"><label class="ctrl-label" for="flow-select">Flow</label><select id="flow-select" class="ctrl-select">${flowOptions}</select></div>
-        ${heightGroupHtml}
-        <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>`
+        ${dataControlsHtml}
+        ${particleControlsHtml}
+    `;
+
+
 
     renderStatusNotice(containerId);
+
+
+
 
     el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
         navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
         renderControlPanel(handlers, containerId);
     });
 
-    /*
-    el.querySelectorAll('.nav-btn').forEach((btn) => {
-        btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
+
+    const particleToggleBtn = el.querySelector('.ctrl-panel-toggle');
+    const particlePanelEl = el.querySelector('.ctrl-panel-particle');
+    const particleBodyEl = el.querySelector('#particle-panel-body');
+    const particleIconEl = el.querySelector('.ctrl-toggle-icon');
+
+
+
+
+
+    particleToggleBtn?.addEventListener('click', () => {
+        isParticlePanelOpen = !isParticlePanelOpen;
+        particleToggleBtn.setAttribute('aria-expanded', String(isParticlePanelOpen));
+        particlePanelEl?.classList.toggle('is-open', isParticlePanelOpen);
+        particlePanelEl?.classList.toggle('is-collapsed', !isParticlePanelOpen);
+        if (particleBodyEl) particleBodyEl.hidden = !isParticlePanelOpen;
+        if (particleIconEl) particleIconEl.textContent = isParticlePanelOpen ? '▾' : '▸';
     });
 
-     */
 
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
@@ -336,6 +456,28 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         });
     });
 
+    el.querySelectorAll('.segment-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextSeg = Number(btn.getAttribute('data-segments'));
+            if (typeof onSelectTrailSegments === 'function') {
+                onSelectTrailSegments(nextSeg);
+            }
+        });
+    });
+
+    el.querySelectorAll('.ctrl-slider').forEach((input) => {
+        input.addEventListener('input', (e) => {
+            const key = e.target.getAttribute('data-key');
+            const val = Number(e.target.value);
+            const meta = FLOW_SLIDER_CONTROLS.find((c) => c.key === key);
+            const badgeEl = el.querySelector(`#val-${key}`);
+            if (badgeEl && meta) badgeEl.textContent = meta.format(val);
+            if (typeof onChangeFlowSlider === 'function') {
+                onChangeFlowSlider(key, val);
+            }
+        });
+    });
+
 
     el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
@@ -347,8 +489,11 @@ export function renderStatusNotice(containerId = APP_CONFIG.controlsId) {
     const ctrlEl = document.getElementById(containerId);
     if (!ctrlEl) return;
 
+    const targetEl = ctrlEl.querySelector('.ctrl-panel-data') || ctrlEl;
+
+
     const msg = (state.statusMessage || '').trim();
-    const existing = ctrlEl.querySelector('.status-note');
+    const existing = targetEl.querySelector('.status-note');
 
     if (!msg) {
         existing?.remove();
@@ -362,7 +507,7 @@ export function renderStatusNotice(containerId = APP_CONFIG.controlsId) {
     noteEl.textContent = msg; // HTML 주입이 꼭 필요한 경우에만 별도 sanitize 후 innerHTML
 
     if (!existing) {
-        ctrlEl.appendChild(noteEl);
+        targetEl.appendChild(noteEl);
     }
 }
 

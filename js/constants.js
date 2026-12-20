@@ -28,3 +28,19 @@ export const PARTICLE_COUNT_OPTIONS = [
     { value: 1200000, label: '1.2M' },
     { value: 1500000, label: '1.5M' }
 ];
+
+
+export const TRAIL_SEGMENT_OPTIONS = [
+    { label: '1', value: 1 },
+    { label: '2', value: 2 },
+    { label: '3', value: 3 },
+    { label: '4', value: 4 }
+];
+
+export const FLOW_SLIDER_CONTROLS = [
+    { key: 'speedFactor',   label: 'Speed',      min: 0.01, max: 1.0,  step: 0.01, format: (v) => v.toFixed(2) },
+    { key: 'trailStep',     label: 'Trail Step', min: 0.5,  max: 12.0, step: 0.5,  format: (v) => v.toFixed(1) },
+    { key: 'cycleDuration', label: 'Cycle (s)',  min: 1.0,  max: 12.0, step: 0.5,  format: (v) => `${v.toFixed(1)}s` },
+    { key: 'trailWidth',    label: 'Width (px)', min: 0.5,  max: 6.0,  step: 0.5,  format: (v) => `${v.toFixed(1)}px` },
+    { key: 'opacity',       label: 'Opacity',    min: 0.1,  max: 1.0,  step: 0.05, format: (v) => v.toFixed(2) }
+];
