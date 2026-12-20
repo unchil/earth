@@ -106,6 +106,7 @@ export function getAllowedScalarsForFlow(flowType = state.flowType) {
         .filter(([, preset]) => Boolean(preset));
 }
 
+
 function renderLegendSection(legend, unitIndex, onSelectUnit) {
     const unitButtons = legend.units
         .map((u, idx) => `<button type="button" data-unit-idx="${idx}" class="unit-btn ${idx === unitIndex ? 'active' : ''}">${u.label || 'ratio'}</button>`)
@@ -270,17 +271,14 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
 
     const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
 
-    const noticeHtml = state.statusMessage
-        ? `<div class="status-note" style="margin-top:10px; word-break:break-all;">${state.statusMessage}</div>`
-        : '';
 
     el.innerHTML = `
         ${navHtml}
         <div class="ctrl-group"><label class="ctrl-label" for="flow-select">Flow</label><select id="flow-select" class="ctrl-select">${flowOptions}</select></div>
         ${heightGroupHtml}
-        <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>
-        ${noticeHtml}
-    `;
+        <div class="ctrl-group"><label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label><select id="scalar-select" class="ctrl-select">${scalarOptions}</select></div>`
+
+    renderStatusNotice(containerId);
 
     el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
         navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
@@ -295,6 +293,29 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
     el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
 }
 
+
+export function renderStatusNotice(containerId = APP_CONFIG.controlsId) {
+    const ctrlEl = document.getElementById(containerId);
+    if (!ctrlEl) return;
+
+    const msg = (state.statusMessage || '').trim();
+    const existing = ctrlEl.querySelector('.status-note');
+
+    if (!msg) {
+        existing?.remove();
+        return;
+    }
+
+    const noteEl = existing || document.createElement('div');
+    noteEl.className = 'status-note';
+    noteEl.setAttribute('role', 'status');
+    noteEl.setAttribute('aria-live', 'polite');
+    noteEl.textContent = msg; // HTML 주입이 꼭 필요한 경우에만 별도 sanitize 후 innerHTML
+
+    if (!existing) {
+        ctrlEl.appendChild(noteEl);
+    }
+}
 
 export function renderInspector(containerId = APP_CONFIG.inspectorId, options = {}) {
     // 첫 번째 인자로 options 객체가 넘어온 경우 처리 (예: renderInspector({ onClear }))
