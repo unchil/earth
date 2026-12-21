@@ -14,6 +14,10 @@ export const APP_CONFIG = {
     scalarDataUrls: buildScalarDataUrls(),
     globe: { id: 'globe', resolution: 2 },
     initialViewState: { longitude: 127.0, latitude: 37.5, zoom: 2.2, pitch: 0, bearing: 0 },
+    autoRotate: {
+        enabled: false,       // 초기 상태: 멈춤 (false)
+        degPerSecond: 10.0     // 1초에 1도씩 자전
+    },
     introZoom: {
         enabled: true,
         startLongitude: 0.0,

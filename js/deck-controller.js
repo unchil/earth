@@ -13,7 +13,8 @@ import {
     renderCombinedLegend,
     renderControlPanel,
     renderInspector,
-    setProgress
+    setProgress,
+    renderRotateToggle
 } from './hud-ui.js';
 
 let baseLayers = [];
@@ -25,6 +26,110 @@ let hasPlayedIntroZoom = false;
 let currentViewState = null;
 let isIntroTransitioning = false;
 
+let isAutoRotating = APP_CONFIG.autoRotate?.enabled ?? false;
+let lastFrameTime = null;
+const ROTATE_DEG_PER_SEC = APP_CONFIG.autoRotate?.degPerSecond ?? 1.0;
+
+let introTimerId = null;
+
+
+export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
+    const intro = config.introZoom;
+    if (!intro?.enabled || hasPlayedIntroZoom || !targetDeck) return;
+
+    hasPlayedIntroZoom = true;
+    isIntroTransitioning = true;
+
+    const base = config.initialViewState;
+    const targetLongitude = intro.targetLongitude ?? base.longitude;
+    const targetLatitude = intro.targetLatitude ?? base.latitude;
+    const targetZoom = intro.targetZoom ?? base.zoom;
+    const durationMs = intro.durationMs ?? 2200;
+
+    if (introTimerId !== null) window.clearTimeout(introTimerId);
+
+    targetDeck.setProps({
+        initialViewState: {
+            longitude: targetLongitude,
+            latitude: targetLatitude,
+            zoom: targetZoom,
+            pitch: base.pitch ?? 0,
+            bearing: base.bearing ?? 0,
+            transitionDuration: durationMs,
+            transitionInterpolator: new LinearInterpolator(['longitude', 'latitude', 'zoom']),
+            transitionEasing: (t) => 1 - Math.pow(1 - t, 3),
+            transitionInterruption: 1
+        }
+    });
+
+    introTimerId = window.setTimeout(() => {
+        introTimerId = null;
+        isIntroTransitioning = false;
+        isAutoRotating = true;
+        lastFrameTime = performance.now();
+        currentViewState = {
+            ...(currentViewState || base),
+            longitude: targetLongitude,
+            latitude: targetLatitude,
+            zoom: targetZoom
+        };
+    }, durationMs + 150);
+}
+
+/*
+export function toggleAutoRotate(targetDeck = deckInstance) {
+    isAutoRotating = !isAutoRotating;
+    lastFrameTime = performance.now();
+
+    // 자전을 켤 때 현재 뷰 상태가 없으면 초기값으로 보정
+    if (!currentViewState) {
+        currentViewState = { ...APP_CONFIG.initialViewState };
+    }
+
+    renderRotateToggle({
+        isRotating: isAutoRotating,
+        onToggle: () => toggleAutoRotate(targetDeck)
+    });
+}
+
+ */
+
+export function toggleAutoRotate(targetDeck = deckInstance) {
+
+    renderRotateToggle({
+        isRotating: isAutoRotating,
+        onToggle: () => toggleAutoRotate(targetDeck)
+    });
+
+    isAutoRotating = !isAutoRotating;
+    lastFrameTime = performance.now();
+
+    if (!currentViewState) {
+        currentViewState = { ...APP_CONFIG.initialViewState };
+    }
+
+    if (!isAutoRotating && targetDeck) {
+        // 1) 멈춤 시: controlled viewState 고정을 풀고, 현재 좌표를 initialViewState로 넘겨 드래그/줌 복구
+        const base = currentViewState || APP_CONFIG.initialViewState;
+        const resetViewState = {
+            longitude: normalizeLongitude(base.longitude ?? APP_CONFIG.initialViewState.longitude),
+            latitude: base.latitude ?? APP_CONFIG.initialViewState.latitude,
+            zoom: base.zoom ?? APP_CONFIG.initialViewState.zoom,
+            pitch: base.pitch ?? 0,
+            bearing: base.bearing ?? 0,
+            transitionDuration: 0
+        };
+
+        currentViewState = { ...resetViewState };
+        targetDeck.setProps({
+            viewState: undefined,
+            initialViewState: resetViewState,
+            controller: true
+        });
+    }
+
+
+}
 
 
 async function applyLayerSwitch(targetDeck, {
@@ -318,53 +423,6 @@ function normalizeLongitude(lon) {
 }
 
 
-let introTimerId = null;
-
-export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
-    const intro = config.introZoom;
-    if (!intro?.enabled || hasPlayedIntroZoom || !targetDeck) return;
-
-    hasPlayedIntroZoom = true;
-    isIntroTransitioning = true;
-
-    const base = config.initialViewState;
-    const targetLongitude = intro.targetLongitude ?? base.longitude;
-    const targetLatitude = intro.targetLatitude ?? base.latitude;
-    const targetZoom = intro.targetZoom ?? base.zoom;
-    const durationMs = intro.durationMs ?? 2200;
-
-    if (introTimerId !== null) {
-        window.clearTimeout(introTimerId);
-        introTimerId = null;
-    }
-
-    targetDeck.setProps({
-        initialViewState: {
-            longitude: normalizeLongitude(targetLongitude),
-            latitude: targetLatitude,
-            zoom: targetZoom,
-            pitch: base.pitch ?? 0,
-            bearing: base.bearing ?? 0,
-            transitionDuration: durationMs,
-            transitionInterpolator: new LinearInterpolator(['longitude', 'latitude', 'zoom']),
-            transitionEasing: (t) => 1 - Math.pow(1 - t, 3),
-            transitionInterruption: 1
-        }
-    });
-
-    introTimerId = window.setTimeout(() => {
-        introTimerId = null;
-        isIntroTransitioning = false;
-        driftViewState = driftViewState || {
-            longitude: normalizeLongitude(targetLongitude),
-            latitude: targetLatitude,
-            zoom: targetZoom,
-            pitch: base.pitch ?? 0,
-            bearing: base.bearing ?? 0
-        };
-        startIdleDriftAfterIntro(config);
-    }, durationMs + 150);
-}
 
 // 1. 공통 초기화 함수 추가 및 export
 export function clearClickedPoint(targetDeck = deckInstance) {
@@ -392,6 +450,16 @@ export function createDeckInstance(config = APP_CONFIG) {
             : config.initialViewState.zoom
     };
 
+    currentViewState = { ...startViewState };
+
+    // createDeckInstance 내부 입력 리스너 (stopIdleDrift 제거)
+    const containerEl = document.getElementById(config.containerId);
+    const onUserInputStart = () => {
+        lastFrameTime = performance.now();
+    };
+    containerEl?.addEventListener('pointerdown', onUserInputStart, { passive: true });
+    containerEl?.addEventListener('wheel', onUserInputStart, { passive: true });
+
     deckInstance = new Deck({
         parent: document.getElementById(config.containerId),
         views: new GlobeView(config.globe),
@@ -400,9 +468,13 @@ export function createDeckInstance(config = APP_CONFIG) {
         layers: getBaseLayers(),
         parameters: { clearColor: [0, 0, 0, 0] },
 
+        // 추가: 사용자 드래그/줌 변경 사항을 currentViewState에 동기화
+        onViewStateChange: ({ viewState }) => {
+            currentViewState = { ...viewState };
+            return viewState;
+        },
+
         onClick: (info) => {
-
-
             const hitLayerId = info?.layer?.id;
             const isHitOnEarth =
                 Boolean(hitLayerId) &&
@@ -425,11 +497,10 @@ export function createDeckInstance(config = APP_CONFIG) {
         }
     });
 
-    // 여기: 컨테이너 DOM 레벨 입력 감지 리스너 연결 위치
-    const containerEl = document.getElementById(config.containerId);
-    const onUserInputStart = () => stopIdleDrift(deckInstance, { scheduleResume: true });
-    containerEl?.addEventListener('pointerdown', onUserInputStart, { passive: true });
-    containerEl?.addEventListener('wheel', onUserInputStart, { passive: true });
+    renderRotateToggle({
+        isRotating: isAutoRotating,
+        onToggle: () => toggleAutoRotate(deckInstance)
+    });
 
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -448,9 +519,13 @@ function startAnimationLoop(targetDeck, token) {
     }
 
     const startTime = performance.now();
+    lastFrameTime = startTime;
 
     function renderFrame(now) {
         if (token !== state.sessionToken) return;
+
+        const dtSec = lastFrameTime ? Math.min((now - lastFrameTime) * 0.001, 0.1) : 0;
+        lastFrameTime = now;
 
         const elapsedSec = (now - startTime) * 0.001;
         const flowType = state.flowType;
@@ -495,14 +570,30 @@ function startAnimationLoop(targetDeck, token) {
             ];
         }
 
-        targetDeck.setProps({
+
+
+        const nextProps = {
             layers: buildLayers({
                 base: activeBase,
                 flow: currentFlowLayers,
                 scalar: currentScalarLayers,
                 marker: buildClickMarkerLayers(state.clickedCoord)
             })
-        });
+        };
+
+
+        if (isAutoRotating && !isIntroTransitioning && currentViewState) {
+            currentViewState = {
+                ...currentViewState,
+                longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
+                transitionDuration: 0
+            };
+
+            nextProps.viewState = currentViewState;
+        }
+
+
+        targetDeck.setProps(nextProps);
 
         state.rafId = requestAnimationFrame(renderFrame);
     }

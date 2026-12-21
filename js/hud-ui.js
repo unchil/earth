@@ -661,6 +661,62 @@ export function renderStatusNotice(containerId = APP_CONFIG.controlsId) {
     }
 }
 
+/**
+ * 화면 상단 중앙 자전/멈춤 토글 버튼 렌더링
+ */
+export function renderRotateToggle({ isRotating = false, onToggle } = {}) {
+    let container = document.getElementById('rotate-toggle-hud');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'rotate-toggle-hud';
+        // 기존 CSS 파일이 없어도 바로 동작하도록 기본 스타일 지정
+        Object.assign(container.style, {
+            position: 'fixed',
+            top: '16px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: '1000',
+            pointerEvents: 'auto'
+        });
+        document.body.appendChild(container);
+    }
+
+    container.innerHTML = `
+        <button
+            type="button"
+            id="btn-rotate-toggle"
+            class="ctrl-panel-header ${isRotating ? 'is-active' : ''}"
+            aria-pressed="${isRotating}"
+            style="
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                padding: 6px 16px;
+                border-radius: 999px;
+                border: 1px solid ${isRotating ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.2)'};
+                background: ${isRotating ? 'rgba(14, 165, 233, 0.25)' : 'rgba(15, 23, 42, 0.72)'};
+                backdrop-filter: blur(8px);
+                color: #f8fafc;
+                font-size: 13px;
+                font-weight: 600;
+                cursor: pointer;
+                transition: all 0.2s ease;
+                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            "
+        >
+            <span aria-hidden="true">${isRotating ? '▶':   '⏸'}</span>
+            <span>${isRotating ? 'Rotation' :   'Stop' }</span>
+        </button>
+    `;
+
+    const btn = container.querySelector('#btn-rotate-toggle');
+    btn?.addEventListener('click', () => {
+        if (typeof onToggle === 'function') {
+            onToggle();
+        }
+    });
+}
+
 export function renderInspector(containerId = APP_CONFIG.inspectorId, options = {}) {
     // 첫 번째 인자로 options 객체가 넘어온 경우 처리 (예: renderInspector({ onClear }))
     if (typeof containerId === 'object' && containerId !== null) {
