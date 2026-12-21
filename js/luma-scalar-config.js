@@ -111,7 +111,7 @@ void main() {
     vec3 rgb = texture(uColorLut, vec2(norm, 0.5)).rgb;
     //fragColor = vec4(rgb, scalarField.uOpacity);
     // 3. hard discard 대신 smoothstep으로 경계면 페더링(안티앨리어싱) 적용
-    float edgeAlpha = smoothstep(0.15, 0.85, s.z);
+    float edgeAlpha = smoothstep(0.35, 0.65, s.z);
     fragColor = vec4(rgb, scalarField.uOpacity * edgeAlpha);
 
 }

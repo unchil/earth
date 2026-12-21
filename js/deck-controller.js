@@ -470,6 +470,9 @@ export function createDeckInstance(config = APP_CONFIG) {
 
         // 추가: 사용자 드래그/줌 변경 사항을 currentViewState에 동기화
         onViewStateChange: ({ viewState }) => {
+            if (Number.isFinite(viewState?.zoom)) {
+                state.zoom = viewState.zoom;
+            }
             currentViewState = { ...viewState };
             return viewState;
         },

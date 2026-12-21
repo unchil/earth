@@ -17,7 +17,7 @@ export class ScalarGlobeLayer extends Layer {
         scalarTextureData: { type: 'object', value: null, compare: true },
         lonStep: { type: 'number', value: 1 },
         latStep: { type: 'number', value: 1 },
-        altitude: { type: 'number', value: 500 },
+        altitude: { type: 'number', value: 800 },
         opacity: { type: 'number', value: null }
     };
 

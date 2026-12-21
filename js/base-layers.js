@@ -8,15 +8,18 @@ let loadPromise = null;
 export function loadBaseLayers({
    oceanUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_ocean`,
    landUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_land`,
+   coastlineUrl = `${BASE_TOPO_ENDPOINT}?ne_50m_coastline`,
    lakesUrl = `${BASE_TOPO_ENDPOINT}?name=ne_50m_lakes`
 } = {}) {
     if (loadPromise) return loadPromise;
 
     loadPromise = (async () => {
         try {
-            const [oceanJson, landJson, coastlineJson, lakesJson] = await Promise.all([
+          //  const [oceanJson, landJson, coastlineJson, lakesJson] = await Promise.all([
+            const [oceanJson, landJson, lakesJson] = await Promise.all([
                 fetchJsonSafe(oceanUrl, 'Ocean GeoJSON'),
                 fetchJsonSafe(landUrl, 'Land GeoJSON'),
+       //         fetchJsonSafe(coastlineUrl, 'Coastline GeoJSON'),
                 fetchJsonSafe(lakesUrl, 'Lakes GeoJSON')
             ]);
 
@@ -24,12 +27,14 @@ export function loadBaseLayers({
             const graticuleLayers = graticuleJson ? createGraticuleLayers(graticuleJson) : [];
             const oceanLayers = oceanJson ? createOceanLayers(oceanJson) : [];
             const landLayers = landJson ? createLandLayers(landJson) : [];
+     //       const coastlineLayers = coastlineJson ? createLandLayers(coastlineJson) : [];
             const lakesLayers = lakesJson ? createLakesLayers(lakesJson) : [];
 
             // 격자를 위에 두려면 순서 조정 고려
             geojsonLayers = [
                 ...oceanLayers,
                 ...landLayers,
+          //      ...coastlineLayers,
                 ...lakesLayers,
                 ...graticuleLayers
             ];
@@ -125,11 +130,15 @@ function createLandLayers(geojson) {
             id: 'land-50m-layer',
             data: geojson,
             pickable: true,
-            stroked: true,
+            wireframe: true,
             filled: true,
-            extruded: false,
+            extruded: true,
+            getElevation: 500,
             lineWidthMinPixels: 1.0,
-            getLineColor: [186, 204, 226, 205],
+         //   getFillColor:[24, 34, 54, 255],
+            getFillColor:[38, 50, 74, 255],
+            getLineColor: [255, 255, 255, 255],
+         //   getLineColor:[175, 198, 225, 175],
             getLineWidth: 1
         })
     ];
@@ -147,7 +156,7 @@ function createCoastlineLayers(geojson) {
             filled: false,
             extruded: false,
             lineWidthMinPixels: 1.0,
-            getLineColor: [186, 204, 226, 205],
+            getLineColor: [175, 198, 225, 175],
             getLineWidth: 1
         })
     ];
@@ -162,11 +171,15 @@ function createLakesLayers(geojson) {
             id: 'lakes-50m-layer',
             data: geojson,
             pickable: true,
-            stroked: true,
+            wireframe: true,
             filled: true,
+            extruded: true,
+            getElevation: 550,
             lineWidthMinPixels: 0.8,
-            getFillColor: [10, 22, 46, 160],
-            getLineColor: [165, 186, 212, 185],
+         //   getFillColor:[6, 15, 32, 220],
+            getFillColor:[10, 22, 46, 200],
+         //   getLineColor:[110, 130, 160, 140],
+            getLineColor:[140, 165, 195, 160],
             getLineWidth: 0.8
         })
     ];
