@@ -8,7 +8,7 @@ export const APP_CONFIG = {
     inspectorId: 'inspector',
     defaultFlowType: 'air',
     defaultOverlayType: 'off',
-    defaultAirLevel: '1000hPa',
+    defaultAirLevel: '850hPa',
     defaultUnitIndex: 0,
     dataUrls:  buildFlowDataUrls(),
     scalarDataUrls: buildScalarDataUrls(),
