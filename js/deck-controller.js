@@ -314,8 +314,11 @@ zoom >= 2.5,1.0,대륙/해역 수준. 기본적인 디테일 유지
 그 외 (< 2.5),2.0,지구본 전체 뷰. 격자 수를 줄여 프레임 드롭 방지
  */
 function getScalarGridStep(zoom) {
-    if (zoom >= 6) return 0.25;
-    if (zoom >= 4) return 0.5;
+
+    if (zoom >= 6) return 0.10;
+    if (zoom >= 5) return 0.15;
+    if (zoom >= 4) return 0.25;
+    if (zoom >= 3) return 0.5;
     if (zoom >= 2.5) return 1.0;
     return 2.0;
 }
