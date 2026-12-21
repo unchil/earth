@@ -16,7 +16,7 @@ export const APP_CONFIG = {
     initialViewState: { longitude: 127.0, latitude: 37.5, zoom: 2.2, pitch: 0, bearing: 0 },
     autoRotate: {
         enabled: false,       // 초기 상태: 멈춤 (false)
-        degPerSecond: 10.0     // 1초에 1도씩 자전
+        degPerSecond: 3.0     // 1초에 1도씩 자전
     },
     introZoom: {
         enabled: true,
