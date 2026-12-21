@@ -1,4 +1,5 @@
-import { Deck, _GlobeView as GlobeView, FlyToInterpolator } from '@deck.gl/core';
+
+import { Deck, _GlobeView as GlobeView, LinearInterpolator } from '@deck.gl/core';
 import { ScatterplotLayer } from '@deck.gl/layers';
 import { APP_CONFIG , FLOW_PRESETS, SCALAR_PRESETS} from './app-config.js';
 import { AIR_HEIGHT_LEVELS, FLOW_SCALAR_MAP } from './constants.js';
@@ -20,6 +21,11 @@ let currentFlowLayers = [];
 let currentScalarLayers = [];
 let deckInstance = null;
 let hasPlayedIntroZoom = false;
+
+let currentViewState = null;
+let isIntroTransitioning = false;
+
+
 
 async function applyLayerSwitch(targetDeck, {
     label,
@@ -307,24 +313,58 @@ export function getControlHandlers(targetDeck = deckInstance) {
 }
 
 
+function normalizeLongitude(lon) {
+    return ((((lon + 180) % 360) + 360) % 360) - 180;
+}
 
 
+let introTimerId = null;
 
 export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     const intro = config.introZoom;
     if (!intro?.enabled || hasPlayedIntroZoom || !targetDeck) return;
+
     hasPlayedIntroZoom = true;
+    isIntroTransitioning = true;
+
+    const base = config.initialViewState;
+    const targetLongitude = intro.targetLongitude ?? base.longitude;
+    const targetLatitude = intro.targetLatitude ?? base.latitude;
+    const targetZoom = intro.targetZoom ?? base.zoom;
+    const durationMs = intro.durationMs ?? 2200;
+
+    if (introTimerId !== null) {
+        window.clearTimeout(introTimerId);
+        introTimerId = null;
+    }
 
     targetDeck.setProps({
         initialViewState: {
-            ...config.initialViewState,
-            zoom: intro.targetZoom ?? config.initialViewState.zoom,
-            transitionDuration: intro.durationMs ?? 1800,
-            transitionInterpolator: new FlyToInterpolator({ speed: 1.2 })
+            longitude: normalizeLongitude(targetLongitude),
+            latitude: targetLatitude,
+            zoom: targetZoom,
+            pitch: base.pitch ?? 0,
+            bearing: base.bearing ?? 0,
+            transitionDuration: durationMs,
+            transitionInterpolator: new LinearInterpolator(['longitude', 'latitude', 'zoom']),
+            transitionEasing: (t) => 1 - Math.pow(1 - t, 3),
+            transitionInterruption: 1
         }
     });
-}
 
+    introTimerId = window.setTimeout(() => {
+        introTimerId = null;
+        isIntroTransitioning = false;
+        driftViewState = driftViewState || {
+            longitude: normalizeLongitude(targetLongitude),
+            latitude: targetLatitude,
+            zoom: targetZoom,
+            pitch: base.pitch ?? 0,
+            bearing: base.bearing ?? 0
+        };
+        startIdleDriftAfterIntro(config);
+    }, durationMs + 150);
+}
 
 // 1. 공통 초기화 함수 추가 및 export
 export function clearClickedPoint(targetDeck = deckInstance) {
@@ -334,11 +374,23 @@ export function clearClickedPoint(targetDeck = deckInstance) {
     syncDeckLayers(targetDeck);
 }
 
-// 2. createDeckInstance 내부 onClick 및 ESC 키 이벤트 수정
+
 export function createDeckInstance(config = APP_CONFIG) {
-    const startViewState = config.introZoom?.enabled
-        ? { ...config.initialViewState, zoom: config.introZoom.startZoom }
-        : config.initialViewState;
+    const intro = config.introZoom;
+    const useIntroStart = Boolean(intro?.enabled);
+
+    const startViewState = {
+        ...config.initialViewState,
+        longitude: useIntroStart && Number.isFinite(intro.startLongitude)
+            ? normalizeLongitude(intro.startLongitude)
+            : config.initialViewState.longitude,
+        latitude: useIntroStart && Number.isFinite(intro.startLatitude)
+            ? intro.startLatitude
+            : config.initialViewState.latitude,
+        zoom: useIntroStart && Number.isFinite(intro.startZoom)
+            ? intro.startZoom
+            : config.initialViewState.zoom
+    };
 
     deckInstance = new Deck({
         parent: document.getElementById(config.containerId),
@@ -347,12 +399,10 @@ export function createDeckInstance(config = APP_CONFIG) {
         controller: true,
         layers: getBaseLayers(),
         parameters: { clearColor: [0, 0, 0, 0] },
-        onViewStateChange: ({ viewState }) => {
-            if (Number.isFinite(viewState?.zoom)) state.zoom = viewState.zoom;
-        },
 
         onClick: (info) => {
-            // 베이스 지구본(또는 스칼라/플로우 레이어) 위가 아니면 빈 배경으로 간주
+
+
             const hitLayerId = info?.layer?.id;
             const isHitOnEarth =
                 Boolean(hitLayerId) &&
@@ -373,11 +423,14 @@ export function createDeckInstance(config = APP_CONFIG) {
             renderInspector({ onClear: () => clearClickedPoint(deckInstance) });
             syncDeckLayers(deckInstance);
         }
-
-
     });
 
-    // ESC 키로 초기화
+    // 여기: 컨테이너 DOM 레벨 입력 감지 리스너 연결 위치
+    const containerEl = document.getElementById(config.containerId);
+    const onUserInputStart = () => stopIdleDrift(deckInstance, { scheduleResume: true });
+    containerEl?.addEventListener('pointerdown', onUserInputStart, { passive: true });
+    containerEl?.addEventListener('wheel', onUserInputStart, { passive: true });
+
     window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             clearClickedPoint(deckInstance);
@@ -386,7 +439,6 @@ export function createDeckInstance(config = APP_CONFIG) {
 
     return deckInstance;
 }
-
 
 
 function startAnimationLoop(targetDeck, token) {
@@ -405,6 +457,7 @@ function startAnimationLoop(targetDeck, token) {
         const preset = FLOW_PRESETS[flowType];
         const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
         const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
+
 
         currentScalarLayers = [];
         if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {

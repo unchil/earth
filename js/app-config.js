@@ -13,8 +13,18 @@ export const APP_CONFIG = {
     dataUrls:  buildFlowDataUrls(),
     scalarDataUrls: buildScalarDataUrls(),
     globe: { id: 'globe', resolution: 2 },
-    initialViewState: { longitude: 127.0, latitude: 37.5, zoom: 1.2, pitch: 0, bearing: 0 },
-    introZoom: { enabled: true, startZoom: 0.35, targetZoom: 2.2, durationMs: 1800 }
+    initialViewState: { longitude: 127.0, latitude: 37.5, zoom: 2.2, pitch: 0, bearing: 0 },
+    introZoom: {
+        enabled: true,
+        startLongitude: 0.0,
+        startLatitude: 0.0,
+        startZoom: 0.25,
+        targetLongitude: 127.0,
+        targetLatitude: 37.5,
+        targetZoom: 2.0,
+        durationMs: 3800,
+        speed: 1.0
+    }
 };
 
 
