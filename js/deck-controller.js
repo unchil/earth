@@ -303,7 +303,16 @@ export async function switchScalarOverlay(targetDeck, nextOverlayType) {
 }
 
 
+/*
+현재 카메라 줌(state.zoom)에 맞춰 스칼라 레이어(ScalarGlobeLayer)의 위·경도 격자 간격(단위: 도, °)을 동적으로 결정하는 LOD(Level of Detail) 계산 코드
+사용자가 휠로 확대/축소하면 다음 프레임부터 레이어 간격이 갱신
 
+state.zoom 조건,반환 gridStep,역할 및 시각적 트레이드오프
+zoom >= 6,0.25,매우 근접 확대. 가장 촘촘한 격자로 기온·습도 등 경계를 세밀하게 표현
+zoom >= 4,0.5,지역/국가 단위 확대. 중간 해상도
+zoom >= 2.5,1.0,대륙/해역 수준. 기본적인 디테일 유지
+그 외 (< 2.5),2.0,지구본 전체 뷰. 격자 수를 줄여 프레임 드롭 방지
+ */
 function getScalarGridStep(zoom) {
     if (zoom >= 6) return 0.25;
     if (zoom >= 4) return 0.5;
