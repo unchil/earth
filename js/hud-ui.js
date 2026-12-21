@@ -19,6 +19,45 @@ import {
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 let isParticlePanelOpen = true; // true: 펼침, false: 접힘
+let isDataPanelOpen = true;
+let isLegendPanelOpen = true;
+
+
+
+function syncPanelToggleState(panelEl, toggleBtn, bodyEl, isOpen) {
+    if (!panelEl || !toggleBtn || !bodyEl) return;
+
+    toggleBtn.setAttribute('aria-expanded', String(isOpen));
+    panelEl.classList.toggle('is-open', isOpen);
+    panelEl.classList.toggle('is-collapsed', !isOpen);
+    bodyEl.removeAttribute('hidden');
+
+    const iconEl = toggleBtn.querySelector('.ctrl-toggle-icon');
+    if (iconEl) iconEl.textContent = isOpen ? '▾' : '▸';
+
+    if (isOpen) {
+        panelEl.classList.remove('is-toggle-settled');
+        return;
+    }
+
+    // 이미 접힌 상태로 재렌더된 경우 즉시 settled 처리
+    if (panelEl.dataset.wasCollapsed === 'true') {
+        panelEl.classList.add('is-toggle-settled');
+        return;
+    }
+
+    const onEnd = (e) => {
+        if (e.target !== bodyEl || e.propertyName !== 'grid-template-rows') return;
+        bodyEl.removeEventListener('transitionend', onEnd);
+        if (panelEl.classList.contains('is-collapsed')) {
+            panelEl.classList.add('is-toggle-settled');
+            panelEl.dataset.wasCollapsed = 'true';
+        }
+    };
+
+    bodyEl.removeEventListener('transitionend', onEnd);
+    bodyEl.addEventListener('transitionend', onEnd);
+}
 
 
 function parseUtcYmdh(timeStr) {
@@ -64,49 +103,59 @@ function ensureProgressElement() {
     return el;
 }
 
+
+
 function formatBytes(bytes) {
     if (!Number.isFinite(bytes) || bytes <= 0) return '';
     const mb = bytes / (1024 * 1024);
     return mb >= 1 ? `${mb.toFixed(1)} MB` : `${(bytes / 1024).toFixed(0)} KB`;
 }
 
-export function renderProgress() {
-    const el = ensureProgressElement();
+/**
+ * 프로그레스 바 HTML 생성 (renderStatusNotice 내부에서 사용)
+ */
+function buildProgressHtml() {
     const p = state.progress;
-
-    if (!p.active && p.phase !== 'error') {
-        el.classList.remove('is-visible');
-        el.innerHTML = '';
-        return;
-    }
+    if (!p || (!p.active && p.phase !== 'error')) return '';
 
     const clamped = Math.max(0, Math.min(100, Math.round(p.percent)));
     const sizeText = p.totalBytes > 0
         ? `${formatBytes(p.loadedBytes)} / ${formatBytes(p.totalBytes)}`
         : formatBytes(p.loadedBytes);
 
-    el.classList.add('is-visible');
-    el.dataset.phase = p.phase;
-    el.innerHTML = `
-        <div class="progress-row">
-            <span class="progress-phase">${p.label || 'Loading'}</span>
-            <span class="progress-pct">${p.phase === 'error' ? 'ERR' : `${clamped}%`}</span>
-        </div>
-        <div class="progress-track">
-            <div class="progress-fill" style="width:${p.phase === 'error' ? 100 : clamped}%;"></div>
-        </div>
-        <div class="progress-meta">
-            <span>${p.detail || ''}</span>
-            <span>${sizeText}</span>
+    return `
+        <div class="progress-inline is-visible" data-phase="${p.phase || ''}">
+            <div class="progress-row">
+                <span class="progress-phase">${p.label || 'Loading'}</span>
+                <span class="progress-pct">${p.phase === 'error' ? 'ERR' : `${clamped}%`}</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" style="width:${p.phase === 'error' ? 100 : clamped}%;"></div>
+            </div>
+            <div class="progress-meta">
+                <span>${p.detail || ''}</span>
+                <span>${sizeText}</span>
+            </div>
         </div>
     `;
+}
+
+
+
+/**
+ * 기존 renderProgress 호출부 호환: renderStatusNotice로 위임
+ */
+export function renderProgress(containerId = APP_CONFIG.controlsId) {
+    renderStatusNotice(containerId);
 }
 
 export function setProgress(token, patch) {
     if (token !== undefined && token !== state.sessionToken) return;
     state.progress = { ...state.progress, ...patch };
-    renderProgress();
+    renderStatusNotice();
 }
+
+
 
 export function getAllowedScalarsForFlow(flowType = state.flowType) {
     return (FLOW_SCALAR_MAP[flowType] || ['off'])
@@ -140,13 +189,7 @@ function renderLegendSection(legend, unitIndex, onSelectUnit) {
                 <div class="gradient-bar" style="background:${legend.cssGradient};"></div>
                 <div class="ticks-row">${tickItems}</div>
                 
-                <!--
-                <div class="bounds-footer">
-                    ${legend.particleCount ? `<span>Particles: ${legend.particleCount.toLocaleString()}</span>` : '<span>Scalar Field</span>'}
-                </div>
-                -->
-                
-                
+
             </div>
         `,
         bindEvents(blockEl) {
@@ -181,13 +224,38 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
         }));
     }
 
-    el.innerHTML = sections.map((s) => s.html).join('<hr class="legend-divider" />');
+    const bodyHtml = sections.map((s) => s.html).join('<hr class="legend-divider" />');
 
-    const blockEls = el.querySelectorAll('.legend-block');
-    sections.forEach((s, i) => {
-        if (blockEls[i]) s.bindEvents(blockEls[i]);
+    el.innerHTML = `
+        <button
+            type="button"
+            class="ctrl-panel-header ctrl-panel-toggle legend-panel-toggle"
+            aria-expanded="${isLegendPanelOpen}"
+            aria-controls="legend-panel-body"
+        >
+            <span>Legend</span>
+            <span class="ctrl-toggle-icon" aria-hidden="true">${isLegendPanelOpen ? '▾' : '▸'}</span>
+        </button>
+        <div id="legend-panel-body" class="legend-panel-body" ${isLegendPanelOpen ? '' : 'hidden'}>
+            ${bodyHtml}
+        </div>
+    `;
+
+
+    const toggleBtn = el.querySelector('.legend-panel-toggle');
+    const bodyEl = el.querySelector('#legend-panel-body');
+
+    syncPanelToggleState(el, toggleBtn, bodyEl, isLegendPanelOpen);
+
+    toggleBtn?.addEventListener('click', () => {
+        isLegendPanelOpen = !isLegendPanelOpen;
+        syncPanelToggleState(el, toggleBtn, bodyEl, isLegendPanelOpen);
     });
+
+
 }
+
+
 
 function getNavAnchorTime() {
     if (state.currentTime && /^\d{10}$/.test(state.currentTime)) return state.currentTime;
@@ -233,13 +301,14 @@ function getActiveTimeDisplayText() {
     return 'current';
 }
 
-export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId) {
 
+
+/**
+ * 1) 데이터 / 시간 제어 패널 (우측 상단 #controls)
+ */
+export function renderDataControlPanel(handlers, containerId = APP_CONFIG.controlsId) {
     const {
         onSelectNav,
-        onSelectParticleCount,
-        onSelectTrailSegments,
-        onChangeFlowSlider,
         onSelectFlow,
         onSelectHeight,
         onSelectOverlay
@@ -247,8 +316,6 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
 
     const el = document.getElementById(containerId);
     if (!el) return;
-
-    const currentPreset = FLOW_PRESETS[state.flowType] || {};
 
     const navButtons = getNavButtonsConfig();
     const activeTimeText = getActiveTimeDisplayText();
@@ -277,35 +344,115 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         </div>
     `;
 
-    // --- 추가: 현재 Flow의 particleCount 기준 버튼 그룹 ---
-    const currentParticleCount = FLOW_PRESETS[state.flowType]?.particleCount ?? 300000;
+    const flowOptions = Object.keys(FLOW_PRESETS)
+        .map((key) => `<option value="${key}" ${state.flowType === key ? 'selected' : ''}>${FLOW_PRESETS[key].label || key}</option>`)
+        .join('');
 
+    const heightGroupHtml = state.flowType === 'air'
+        ? `<div class="ctrl-group"><label class="ctrl-label" for="air-height-select">Height (Isobaric Level)</label><select id="air-height-select" class="ctrl-select">${AIR_HEIGHT_LEVELS.map((lvl) => `<option value="${lvl}" ${state.airLevel === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}</select></div>`
+        : '';
+
+    const scalarOptions = getAllowedScalarsForFlow(state.flowType)
+        .map(([key, p]) => `<option value="${key}" ${state.overlayType === key ? 'selected' : ''}>${p.label || key}</option>`)
+        .join('');
+
+    const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
+
+    el.innerHTML = `
+        <div class="ctrl-panel ctrl-panel-data ${isDataPanelOpen ? 'is-open' : 'is-collapsed'}">
+            <button
+                type="button"
+                class="ctrl-panel-header ctrl-panel-toggle"
+                data-panel-toggle="data"
+                aria-expanded="${isDataPanelOpen}"
+                aria-controls="data-panel-body"
+            >
+                <span>Data & Time</span>
+                <span class="ctrl-toggle-icon" aria-hidden="true">${isDataPanelOpen ? '▾' : '▸'}</span>
+            </button>
+            <div id="data-panel-body" class="ctrl-panel-body" ${isDataPanelOpen ? '' : 'hidden'}>
+                ${navHtml}
+                <div class="ctrl-group">
+                    <label class="ctrl-label" for="flow-select">Flow</label>
+                    <select id="flow-select" class="ctrl-select">${flowOptions}</select>
+                </div>
+                ${heightGroupHtml}
+                <div class="ctrl-group">
+                    <label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label>
+                    <select id="scalar-select" class="ctrl-select">${scalarOptions}</select>
+                </div>
+            </div>
+        </div>
+    `;
+
+    renderStatusNotice(containerId);
+
+
+    const dataToggleBtn = el.querySelector('[data-panel-toggle="data"]');
+    const dataPanelEl = el.querySelector('.ctrl-panel-data');
+    const dataBodyEl = el.querySelector('#data-panel-body');
+
+    syncPanelToggleState(dataPanelEl, dataToggleBtn, dataBodyEl, isDataPanelOpen);
+
+    dataToggleBtn?.addEventListener('click', () => {
+        isDataPanelOpen = !isDataPanelOpen;
+        syncPanelToggleState(dataPanelEl, dataToggleBtn, dataBodyEl, isDataPanelOpen);
+    });
+
+    el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
+        navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
+        renderDataControlPanel(handlers, containerId);
+    });
+
+    el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
+        btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
+    });
+
+    el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
+    el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
+    el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
+}
+
+/**
+ * 2) 파티클 렌더링 제어 패널 (우측 하단 #particle-controls)
+ */
+export function renderParticleControlPanel(handlers, containerId = 'particle-controls') {
+    const {
+        onSelectParticleCount,
+        onSelectTrailSegments,
+        onChangeFlowSlider
+    } = handlers;
+
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    const currentPreset = FLOW_PRESETS[state.flowType] || {};
+    const currentParticleCount = currentPreset.particleCount ?? 300000;
 
     const particleCountHtml = `
-    <div class="ctrl-group">
-        <div class="ctrl-label-row">
-            <label class="ctrl-label">Particle Count</label>
-            <span class="nav-time-badge">${currentParticleCount.toLocaleString()}</span>
-        </div>
-        <div class="nav-btn-group particle-btn-group" role="group" aria-label="Particle Count">
-            ${PARTICLE_COUNT_OPTIONS.map((opt) => {
+        <div class="ctrl-group">
+            <div class="ctrl-label-row">
+                <label class="ctrl-label">Particle Count</label>
+                <span class="nav-time-badge">${currentParticleCount.toLocaleString()}</span>
+            </div>
+            <div class="nav-btn-group particle-btn-group" role="group" aria-label="Particle Count">
+                ${PARTICLE_COUNT_OPTIONS.map((opt) => {
         const isActive = currentParticleCount === opt.value ? 'active' : '';
         const tooltipText = `${opt.value.toLocaleString()} particles`;
         return `
-                    <button
-                        type="button"
-                        class="nav-btn particle-btn ${isActive}"
-                        data-count="${opt.value}"
-                        data-tooltip="${tooltipText}"
-                        aria-label="${tooltipText}"
-                    >${opt.label}</button>
-                `;
+                        <button
+                            type="button"
+                            class="nav-btn particle-btn ${isActive}"
+                            data-count="${opt.value}"
+                            data-tooltip="${tooltipText}"
+                            aria-label="${tooltipText}"
+                        >${opt.label}</button>
+                    `;
     }).join('')}
+            </div>
         </div>
-    </div>
-`;
+    `;
 
-    // --- 추가: Trail Segments 그룹 버튼 ---
     const currentSegments = currentPreset.trailSegments ?? 2;
     const trailSegmentsHtml = `
         <div class="ctrl-group">
@@ -328,7 +475,6 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         </div>
     `;
 
-    // --- 추가: Uniform 기반 슬라이더 그룹 ---
     const slidersHtml = FLOW_SLIDER_CONTROLS.map((ctrl) => {
         const val = currentPreset[ctrl.key] ?? ctrl.min;
         return `
@@ -351,42 +497,7 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         `;
     }).join('');
 
-
-
-    const flowOptions = Object.keys(FLOW_PRESETS)
-        .map((key) => `<option value="${key}" ${state.flowType === key ? 'selected' : ''}>${FLOW_PRESETS[key].label || key}</option>`)
-        .join('');
-
-    const heightGroupHtml = state.flowType === 'air'
-        ? `<div class="ctrl-group"><label class="ctrl-label" for="air-height-select">Height (Isobaric Level)</label><select id="air-height-select" class="ctrl-select">${AIR_HEIGHT_LEVELS.map((lvl) => `<option value="${lvl}" ${state.airLevel === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}</select></div>`
-        : '';
-
-    const scalarOptions = getAllowedScalarsForFlow(state.flowType)
-        .map(([key, p]) => `<option value="${key}" ${state.overlayType === key ? 'selected' : ''}>${p.label || key}</option>`)
-        .join('');
-
-    const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
-
-
-    // 1) 데이터 / 시간 제어 그룹 (NAV, FLOW, HEIGHT, SCALAR)
-    const dataControlsHtml = `
-        <div class="ctrl-panel ctrl-panel-data">
-            <div class="ctrl-panel-header">Data & Time</div>
-            ${navHtml}
-            <div class="ctrl-group">
-                <label class="ctrl-label" for="flow-select">Flow</label>
-                <select id="flow-select" class="ctrl-select">${flowOptions}</select>
-            </div>
-            ${heightGroupHtml}
-            <div class="ctrl-group">
-                <label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label>
-                <select id="scalar-select" class="ctrl-select">${scalarOptions}</select>
-            </div>
-        </div>
-    `;
-
-    // 2) 파티클 렌더링 제어 그룹 (PARTICLE COUNT, TRAIL SEGMENTS, Sliders)
-    const particleControlsHtml = `
+    el.innerHTML = `
         <div class="ctrl-panel ctrl-panel-particle ${isParticlePanelOpen ? 'is-open' : 'is-collapsed'}">
             <button
                 type="button"
@@ -405,48 +516,20 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
         </div>
     `;
 
-    el.innerHTML = `
-        ${dataControlsHtml}
-        ${particleControlsHtml}
-    `;
-
-
-
-    renderStatusNotice(containerId);
-
-
-
-
-    el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
-        navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
-        renderControlPanel(handlers, containerId);
-    });
-
 
     const particleToggleBtn = el.querySelector('.ctrl-panel-toggle');
     const particlePanelEl = el.querySelector('.ctrl-panel-particle');
     const particleBodyEl = el.querySelector('#particle-panel-body');
-    const particleIconEl = el.querySelector('.ctrl-toggle-icon');
 
-
-
-
+    syncPanelToggleState(particlePanelEl, particleToggleBtn, particleBodyEl, isParticlePanelOpen);
 
     particleToggleBtn?.addEventListener('click', () => {
         isParticlePanelOpen = !isParticlePanelOpen;
-        particleToggleBtn.setAttribute('aria-expanded', String(isParticlePanelOpen));
-        particlePanelEl?.classList.toggle('is-open', isParticlePanelOpen);
-        particlePanelEl?.classList.toggle('is-collapsed', !isParticlePanelOpen);
-        if (particleBodyEl) particleBodyEl.hidden = !isParticlePanelOpen;
-        if (particleIconEl) particleIconEl.textContent = isParticlePanelOpen ? '▾' : '▸';
+        syncPanelToggleState(particlePanelEl, particleToggleBtn, particleBodyEl, isParticlePanelOpen);
     });
 
 
-    el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
-        btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
-    });
 
-    // --- 추가: Particle Count 버튼 클릭 이벤트 ---
     el.querySelectorAll('.particle-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
             const nextCount = Number(btn.getAttribute('data-count'));
@@ -477,37 +560,62 @@ export function renderControlPanel(handlers, containerId = APP_CONFIG.controlsId
             }
         });
     });
-
-
-    el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
-    el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
-    el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
 }
 
 
+/**
+ * 기존 호출부 호환용 래퍼
+ */
+export function renderControlPanel(
+    handlers,
+    dataContainerId = APP_CONFIG.controlsId,
+    particleContainerId = 'particle-controls'
+) {
+    renderDataControlPanel(handlers, dataContainerId);
+    renderParticleControlPanel(handlers, particleContainerId);
+}
+
+
+
+/**
+ * 상태 메시지 + 프로그레스 바 통합 렌더링
+ */
 export function renderStatusNotice(containerId = APP_CONFIG.controlsId) {
     const ctrlEl = document.getElementById(containerId);
     if (!ctrlEl) return;
 
     const targetEl = ctrlEl.querySelector('.ctrl-panel-data') || ctrlEl;
-
-
     const msg = (state.statusMessage || '').trim();
-    const existing = targetEl.querySelector('.status-note');
+    const progressHtml = buildProgressHtml();
 
-    if (!msg) {
-        existing?.remove();
+    let noticeArea = targetEl.querySelector('.status-notice-area');
+
+    if (!msg && !progressHtml) {
+        noticeArea?.remove();
         return;
     }
 
-    const noteEl = existing || document.createElement('div');
-    noteEl.className = 'status-note';
-    noteEl.setAttribute('role', 'status');
-    noteEl.setAttribute('aria-live', 'polite');
-    noteEl.textContent = msg; // HTML 주입이 꼭 필요한 경우에만 별도 sanitize 후 innerHTML
+    if (!noticeArea) {
+        noticeArea = document.createElement('div');
+        noticeArea.className = 'status-notice-area';
+        noticeArea.setAttribute('role', 'status');
+        noticeArea.setAttribute('aria-live', 'polite');
+        targetEl.appendChild(noticeArea);
+    }
 
-    if (!existing) {
-        targetEl.appendChild(noteEl);
+    noticeArea.innerHTML = '';
+
+    if (msg) {
+        const noteEl = document.createElement('div');
+        noteEl.className = 'status-note';
+        noteEl.textContent = msg;
+        noticeArea.appendChild(noteEl);
+    }
+
+    if (progressHtml) {
+        const progressWrapper = document.createElement('div');
+        progressWrapper.innerHTML = progressHtml;
+        noticeArea.appendChild(progressWrapper.firstElementChild);
     }
 }
 

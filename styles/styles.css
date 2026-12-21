@@ -15,7 +15,6 @@ body {
     background-repeat: no-repeat;
 }
 
-
 #info {
     position: absolute;
     top: 16px;
@@ -30,14 +29,13 @@ body {
     backdrop-filter: blur(6px);
 }
 
-
 #controls {
     position: fixed;
     top: 16px;
     right: 16px;
     display: flex;
     flex-direction: column;
-    gap: 12px; /* 두 패널 사이의 간격 */
+    gap: 12px;
     width: 300px;
     background: transparent;
     border: none;
@@ -68,7 +66,6 @@ body {
     padding-bottom: 6px;
     border-bottom: 1px solid rgba(148, 163, 184, 0.15);
 }
-
 
 .ctrl-group {
     margin-bottom: 10px;
@@ -109,6 +106,7 @@ body {
     color: #ffffff;
     font-weight: 600;
 }
+
 #legend {
     position: absolute;
     left: 16px;
@@ -210,16 +208,6 @@ body {
     border-top: 1px solid rgba(148, 163, 184, 0.15);
     padding-top: 6px;
 }
-.status-note {
-    margin-bottom: 10px;
-    padding: 7px 9px;
-    border-radius: 6px;
-    background: rgba(245, 158, 11, 0.16);
-    border: 1px solid rgba(251, 191, 36, 0.35);
-    color: #fde68a;
-    font-size: 11px;
-    line-height: 1.35;
-}
 
 .ctrl-select {
     width: 100%;
@@ -238,8 +226,8 @@ body {
 
 #inspector {
     position: absolute;
-    right: 16px;
-    bottom: 20px;
+    left: 16px;
+    top: 20px;
     z-index: 1;
     width: 210px;
     max-width: calc(100vw - 32px);
@@ -323,6 +311,21 @@ body {
     border-top: 1px solid rgba(148, 163, 184, 0.2);
     margin: 8px 0;
 }
+.inspector-clear-btn {
+    background: transparent;
+    border: none;
+    color: rgba(248, 250, 252, 0.65);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 4px;
+    transition: color 0.15s ease, background-color 0.15s ease;
+}
+.inspector-clear-btn:hover {
+    color: #fff;
+    background: rgba(255, 255, 255, 0.12);
+}
 
 .progress-hud {
     position: fixed;
@@ -389,44 +392,16 @@ body {
     cursor: pointer;
     transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
-
 .nav-btn:hover {
     background: rgba(30, 41, 59, 0.95);
     border-color: rgba(56, 189, 248, 0.65);
     color: #38bdf8;
 }
-
 .nav-btn.active {
     background: rgba(14, 165, 233, 0.25);
     border-color: #38bdf8;
     color: #f8fafc;
 }
-
-/* 툴팁 풍선 */
-.nav-btn::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%) translateY(4px);
-    padding: 4px 8px;
-    border-radius: 5px;
-    background: rgba(15, 23, 42, 0.95);
-    border: 1px solid rgba(148, 163, 184, 0.3);
-    color: #f1f5f9;
-    font-size: 11px;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    z-index: 1000;
-}
-
-.nav-btn:hover::after {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
-
 
 .nav-btn[data-tooltip]::after {
     content: attr(data-tooltip);
@@ -451,14 +426,12 @@ body {
     transition: opacity 0.15s ease, transform 0.15s ease;
     z-index: 1000;
 }
-
 .nav-btn[data-tooltip]:hover::after,
 .nav-btn[data-tooltip]:focus-visible::after {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
 }
 
-/* NAV · PARTICLE COUNT 등 모든 .nav-btn-group의 양 끝 버튼 경계 클램핑 */
 .nav-btn-group .nav-btn:first-child[data-tooltip]::after {
     left: 0;
     transform: translateY(4px);
@@ -480,7 +453,6 @@ body {
     transform: translateY(0);
 }
 
-
 .ctrl-label-row {
     display: flex;
     align-items: center;
@@ -488,7 +460,6 @@ body {
     width: 100%;
     gap: 8px;
 }
-
 .ctrl-label-row .ctrl-label {
     margin: 8px;
 }
@@ -504,22 +475,6 @@ body {
     border: 1px solid rgba(56, 189, 248, 0.32);
     white-space: nowrap;
 }
-.inspector-clear-btn {
-    background: transparent;
-    border: none;
-    color: rgba(248, 250, 252, 0.65);
-    font-size: 14px;
-    line-height: 1;
-    cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 4px;
-    transition: color 0.15s ease, background-color 0.15s ease;
-}
-
-.inspector-clear-btn:hover {
-    color: #fff;
-    background: rgba(255, 255, 255, 0.12);
-}
 
 .status-note {
     margin-top: 10px;
@@ -527,7 +482,7 @@ body {
     border-radius: 6px;
     border: 1px solid rgba(251, 146, 60, 0.45);
     background: rgba(124, 45, 18, 0.28);
-    color: #fdba74; /* 기존 오렌지 계열 톤 */
+    color: #fdba74;
     font-size: 11.5px;
     line-height: 1.45;
     max-width: 100%;
@@ -535,23 +490,16 @@ body {
     overflow-wrap: anywhere;
     word-break: break-word;
 }
-
-
 .status-note a {
     color: #7dd3fc;
     text-decoration: underline;
     overflow-wrap: anywhere;
 }
-
 .control-panel + .status-note {
     margin-top: 8px;
     width: 100%;
     box-sizing: border-box;
-
-
 }
-
-/* 선택: 너무 긴 에러 메시지일 때 HUD 높이 폭주 방지 */
 .status-note.is-clamped {
     max-height: 120px;
     overflow-y: auto;
@@ -565,34 +513,6 @@ body {
     padding: 4px 2px;
     white-space: nowrap;
 }
-/* 기존 .nav-btn::after 를 아래처럼 보완 */
-.nav-btn[data-tooltip]::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%) translateY(4px);
-    padding: 4px 8px;
-    border-radius: 5px;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #f1f5f9;
-    font-size: 11px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    white-space: nowrap;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    z-index: 1000;
-}
-
-.nav-btn[data-tooltip]:hover::after,
-.nav-btn[data-tooltip]:focus-visible::after {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
-
-/* 양 끝 버튼(300K, 1.5M)이 패널 좌우 경계를 살짝 넘는 경우 대비 */
 .particle-btn-group .particle-btn:first-child[data-tooltip]::after {
     left: 0;
     transform: translateX(0) translateY(4px);
@@ -601,7 +521,6 @@ body {
 .particle-btn-group .particle-btn:first-child[data-tooltip]:focus-visible::after {
     transform: translateX(0) translateY(0);
 }
-
 .particle-btn-group .particle-btn:last-child[data-tooltip]::after {
     left: auto;
     right: 0;
@@ -623,12 +542,10 @@ body {
     text-align: left;
     padding: 0 0 6px;
 }
-
 .ctrl-panel.is-collapsed .ctrl-panel-toggle {
     padding-bottom: 0;
     border-bottom: none;
 }
-
 .ctrl-panel-body {
     display: flex;
     flex-direction: column;
@@ -637,9 +554,128 @@ body {
 .ctrl-panel-body[hidden] {
     display: none;
 }
-
 .ctrl-toggle-icon {
     font-size: 12px;
     line-height: 1;
     color: rgba(148, 163, 184, 0.9);
+}
+
+#particle-controls {
+    position: fixed;
+    right: 16px;
+    bottom: 20px;
+    width: 300px;
+    max-height: calc(50vh - 24px);
+    overflow-y: auto;
+    z-index: 20;
+    background: transparent;
+    border: none;
+    padding: 0;
+    box-shadow: none;
+}
+
+.status-notice-area {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 4px;
+}
+.status-notice-area .status-note {
+    margin: 0;
+}
+
+.progress-inline {
+    padding: 8px 10px;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    color: #f8fafc;
+    font-size: 11.5px;
+    box-sizing: border-box;
+    width: 100%;
+}
+.progress-inline[data-phase="error"] {
+    border-color: rgba(248, 113, 113, 0.5);
+    background: rgba(127, 29, 29, 0.35);
+}
+.progress-inline[data-phase="error"] .progress-fill {
+    background: #ef4444;
+}
+
+#legend .legend-panel-toggle {
+    margin-bottom: 0;
+}
+#legend.is-open .legend-panel-toggle {
+    margin-bottom: 10px;
+}
+#legend.is-collapsed {
+    padding-bottom: 12px;
+}
+#legend.is-collapsed .legend-panel-toggle {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+.legend-panel-body[hidden] {
+    display: none;
+}
+
+
+/* #legend 접힘 시 스크롤/높이 잠금 해제 */
+#legend.is-collapsed {
+    max-height: none;
+    overflow: hidden;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+
+
+
+.ctrl-panel,
+#legend {
+    transition:
+            padding-top var(--panel-anim-ms) var(--panel-ease),
+            padding-bottom var(--panel-anim-ms) var(--panel-ease),
+            gap var(--panel-anim-ms) var(--panel-ease);
+}
+
+.ctrl-panel-body,
+.legend-panel-body {
+    transition:
+            grid-template-rows var(--panel-anim-ms) var(--panel-ease),
+            opacity var(--panel-fade-ms) ease;
+}
+
+.ctrl-toggle-icon {
+    transition: transform calc(var(--panel-anim-ms) * 0.85) var(--panel-ease);
+}
+
+/* 패널 바디: 열림은 grid, 접힘은 확실히 높이 0으로 수축 */
+.ctrl-panel-body,
+.legend-panel-body {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition:
+            grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.16s ease;
+}
+
+/* SCALAR 포함 다중 블록일 때도 각 직계 자식이 0으로 줄어들 수 있게 보장 */
+.ctrl-panel-body > *,
+.legend-panel-body > * {
+    min-height: 0;
+    overflow: hidden;
+}
+
+.ctrl-panel.is-collapsed .ctrl-panel-body,
+#legend.is-collapsed .legend-panel-body {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* 접힘 완료 후 레이아웃/박스 잔상 완전 제거용 클래스 */
+.ctrl-panel.is-collapsed.is-toggle-settled .ctrl-panel-body,
+#legend.is-collapsed.is-toggle-settled .legend-panel-body {
+    display: none;
 }
