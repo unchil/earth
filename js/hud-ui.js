@@ -18,47 +18,94 @@ import {
 
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
-let isParticlePanelOpen = true; // true: 펼침, false: 접힘
-let isDataPanelOpen = true;
-let isLegendPanelOpen = true;
 
 
 
-function syncPanelToggleState(panelEl, toggleBtn, bodyEl, isOpen) {
+const panelOpenState = {
+    data: true,
+    particle: true,
+    legend: true
+};
+
+function buildPanelToggleHtml({ key, title, summaryText, bodyId, extraClass = '' }) {
+    const isOpen = panelOpenState[key];
+    return `
+        <button
+            type="button"
+            class="ctrl-panel-header ctrl-panel-toggle ${extraClass}"
+            data-panel-toggle="${key}"
+            aria-expanded="${isOpen}"
+            aria-controls="${bodyId}"
+        >
+            <span class="ctrl-panel-title-wrap">
+                <span>${title}</span>
+                ${summaryText ? `<span class="ctrl-summary-badge">${summaryText}</span>` : ''}
+            </span>
+            <span class="ctrl-toggle-icon" aria-hidden="true">${isOpen ? '▾' : '▸'}</span>
+        </button>
+    `;
+}
+
+function bindPanelToggle(rootEl, { key, panelSelector, toggleSelector, bodyId, onToggle }) {
+    if (!rootEl) return;
+    const panelEl = panelSelector ? rootEl.querySelector(panelSelector) : rootEl;
+    const toggleBtn = rootEl.querySelector(toggleSelector);
+    const bodyEl = rootEl.querySelector(`#${bodyId}`);
+
+    applyPanelState(panelEl, toggleBtn, bodyEl, panelOpenState[key]);
+
+    toggleBtn?.addEventListener('click', () => {
+        panelOpenState[key] = !panelOpenState[key];
+        applyPanelState(panelEl, toggleBtn, bodyEl, panelOpenState[key]);
+        onToggle?.(panelOpenState[key]);
+    });
+}
+
+function applyPanelState(panelEl, toggleBtn, bodyEl, isOpen) {
     if (!panelEl || !toggleBtn || !bodyEl) return;
 
     toggleBtn.setAttribute('aria-expanded', String(isOpen));
     panelEl.classList.toggle('is-open', isOpen);
     panelEl.classList.toggle('is-collapsed', !isOpen);
-    bodyEl.removeAttribute('hidden');
+    bodyEl.hidden = !isOpen;
 
     const iconEl = toggleBtn.querySelector('.ctrl-toggle-icon');
     if (iconEl) iconEl.textContent = isOpen ? '▾' : '▸';
-
-    if (isOpen) {
-        panelEl.classList.remove('is-toggle-settled');
-        return;
-    }
-
-    // 이미 접힌 상태로 재렌더된 경우 즉시 settled 처리
-    if (panelEl.dataset.wasCollapsed === 'true') {
-        panelEl.classList.add('is-toggle-settled');
-        return;
-    }
-
-    const onEnd = (e) => {
-        if (e.target !== bodyEl || e.propertyName !== 'grid-template-rows') return;
-        bodyEl.removeEventListener('transitionend', onEnd);
-        if (panelEl.classList.contains('is-collapsed')) {
-            panelEl.classList.add('is-toggle-settled');
-            panelEl.dataset.wasCollapsed = 'true';
-        }
-    };
-
-    bodyEl.removeEventListener('transitionend', onEnd);
-    bodyEl.addEventListener('transitionend', onEnd);
 }
 
+function formatCompactCount(count) {
+    if (!Number.isFinite(count)) return '';
+    if (count >= 1_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+    if (count >= 1_000) return `${Math.round(count / 1_000)}K`;
+    return String(count);
+}
+
+function getDataPanelSummary() {
+    const flowLabel = (FLOW_PRESETS[state.flowType]?.label || state.flowType || '').toUpperCase();
+    const parts = [flowLabel];
+
+    if (state.flowType === 'air' && state.airLevel) {
+        parts.push(state.airLevel);
+    }
+    return parts.join(' · ');
+}
+
+function getParticlePanelSummary() {
+    const preset = FLOW_PRESETS[state.flowType] || {};
+    const count = preset.particleCount ?? 300000;
+    const segments = preset.trailSegments ?? 2;
+    return `${formatCompactCount(count)} · ${segments}seg`;
+}
+
+function getLegendPanelSummary() {
+
+    const activeTime = getActiveTimeDisplayText();
+    if (activeTime) {
+        const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
+        return `${tzLabel} ${activeTime}`;
+    }
+    return '';
+}
 
 function parseUtcYmdh(timeStr) {
     if (!/^\d{10}$/.test(timeStr)) return null;
@@ -206,11 +253,12 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
     const el = document.getElementById(containerId);
     if (!el) return;
 
+
     const flowLegend = buildLegendModel(state.flowType, state.flowUnitIndex);
     const flowSection = renderLegendSection(flowLegend, state.flowUnitIndex, (nextIdx) => {
         state.flowUnitIndex = nextIdx;
         renderCombinedLegend(containerId);
-        renderInspector();
+        renderInspector(APP_CONFIG.inspectorId);
     });
 
     const sections = [flowSection];
@@ -220,36 +268,39 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
         sections.push(renderLegendSection(scalarLegend, state.scalarUnitIndex, (nextIdx) => {
             state.scalarUnitIndex = nextIdx;
             renderCombinedLegend(containerId);
-            renderInspector();
+            renderInspector(APP_CONFIG.inspectorId);
         }));
     }
 
     const bodyHtml = sections.map((s) => s.html).join('<hr class="legend-divider" />');
 
+    const legendSummaryText = getLegendPanelSummary();
+
     el.innerHTML = `
-        <button
-            type="button"
-            class="ctrl-panel-header ctrl-panel-toggle legend-panel-toggle"
-            aria-expanded="${isLegendPanelOpen}"
-            aria-controls="legend-panel-body"
-        >
-            <span>Legend</span>
-            <span class="ctrl-toggle-icon" aria-hidden="true">${isLegendPanelOpen ? '▾' : '▸'}</span>
-        </button>
-        <div id="legend-panel-body" class="legend-panel-body" ${isLegendPanelOpen ? '' : 'hidden'}>
+        ${buildPanelToggleHtml({
+            key: 'legend',
+            title: 'Legend',
+            summaryText: legendSummaryText,
+            bodyId: 'legend-panel-body',
+            extraClass: 'legend-panel-toggle'
+        })}
+        <div id="legend-panel-body" class="legend-panel-body" ${panelOpenState.legend ? '' : 'hidden'}>
             ${bodyHtml}
         </div>
     `;
+// blockEls 이벤트 바인딩 후:
+    bindPanelToggle(el, {
+        key: 'legend',
+        panelSelector: null,
+        toggleSelector: '.legend-panel-toggle',
+        bodyId: 'legend-panel-body'
+    });
 
 
-    const toggleBtn = el.querySelector('.legend-panel-toggle');
-    const bodyEl = el.querySelector('#legend-panel-body');
 
-    syncPanelToggleState(el, toggleBtn, bodyEl, isLegendPanelOpen);
-
-    toggleBtn?.addEventListener('click', () => {
-        isLegendPanelOpen = !isLegendPanelOpen;
-        syncPanelToggleState(el, toggleBtn, bodyEl, isLegendPanelOpen);
+    const blockEls = el.querySelectorAll('.legend-block');
+    sections.forEach((s, i) => {
+        if (blockEls[i]) s.bindEvents(blockEls[i]);
     });
 
 
@@ -317,6 +368,8 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
     const el = document.getElementById(containerId);
     if (!el) return;
 
+
+
     const navButtons = getNavButtonsConfig();
     const activeTimeText = getActiveTimeDisplayText();
     const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
@@ -358,46 +411,41 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
     const currentFlowLabel = FLOW_PRESETS[state.flowType]?.label || state.flowType;
 
+    renderStatusNotice(containerId);
+
+    const dataSummaryText = getDataPanelSummary();
+
     el.innerHTML = `
-        <div class="ctrl-panel ctrl-panel-data ${isDataPanelOpen ? 'is-open' : 'is-collapsed'}">
-            <button
-                type="button"
-                class="ctrl-panel-header ctrl-panel-toggle"
-                data-panel-toggle="data"
-                aria-expanded="${isDataPanelOpen}"
-                aria-controls="data-panel-body"
-            >
-                <span>Data & Time</span>
-                <span class="ctrl-toggle-icon" aria-hidden="true">${isDataPanelOpen ? '▾' : '▸'}</span>
-            </button>
-            <div id="data-panel-body" class="ctrl-panel-body" ${isDataPanelOpen ? '' : 'hidden'}>
-                ${navHtml}
-                <div class="ctrl-group">
-                    <label class="ctrl-label" for="flow-select">Flow</label>
-                    <select id="flow-select" class="ctrl-select">${flowOptions}</select>
-                </div>
-                ${heightGroupHtml}
-                <div class="ctrl-group">
-                    <label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label>
-                    <select id="scalar-select" class="ctrl-select">${scalarOptions}</select>
-                </div>
+        <div class="ctrl-panel ctrl-panel-data ${panelOpenState.data ? 'is-open' : 'is-collapsed'}">
+            ${buildPanelToggleHtml({
+                key: 'data',
+                title: 'Data & Time',
+                summaryText: dataSummaryText,
+                bodyId: 'data-panel-body'
+            })}
+            <div id="data-panel-body" class="ctrl-panel-body" ${panelOpenState.data ? '' : 'hidden'}>
+                    ${navHtml}
+                    <div class="ctrl-group">
+                        <label class="ctrl-label" for="flow-select">Flow</label>
+                        <select id="flow-select" class="ctrl-select">${flowOptions}</select>
+                    </div>
+                    ${heightGroupHtml}
+                    <div class="ctrl-group">
+                        <label class="ctrl-label" for="scalar-select">Scalar (${currentFlowLabel})</label>
+                        <select id="scalar-select" class="ctrl-select">${scalarOptions}</select>
+                    </div>
             </div>
         </div>
     `;
 
-    renderStatusNotice(containerId);
-
-
-    const dataToggleBtn = el.querySelector('[data-panel-toggle="data"]');
-    const dataPanelEl = el.querySelector('.ctrl-panel-data');
-    const dataBodyEl = el.querySelector('#data-panel-body');
-
-    syncPanelToggleState(dataPanelEl, dataToggleBtn, dataBodyEl, isDataPanelOpen);
-
-    dataToggleBtn?.addEventListener('click', () => {
-        isDataPanelOpen = !isDataPanelOpen;
-        syncPanelToggleState(dataPanelEl, dataToggleBtn, dataBodyEl, isDataPanelOpen);
+    bindPanelToggle(el, {
+        key: 'data',
+        panelSelector: '.ctrl-panel-data',
+        toggleSelector: '[data-panel-toggle="data"]',
+        bodyId: 'data-panel-body'
     });
+
+
 
     el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
         navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
@@ -497,18 +545,19 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         `;
     }).join('');
 
+    const particleSummaryText = getParticlePanelSummary();
+
+
+
     el.innerHTML = `
-        <div class="ctrl-panel ctrl-panel-particle ${isParticlePanelOpen ? 'is-open' : 'is-collapsed'}">
-            <button
-                type="button"
-                class="ctrl-panel-header ctrl-panel-toggle"
-                aria-expanded="${isParticlePanelOpen}"
-                aria-controls="particle-panel-body"
-            >
-                <span>Particle Appearance</span>
-                <span class="ctrl-toggle-icon" aria-hidden="true">${isParticlePanelOpen ? '▾' : '▸'}</span>
-            </button>
-            <div id="particle-panel-body" class="ctrl-panel-body" ${isParticlePanelOpen ? '' : 'hidden'}>
+        <div class="ctrl-panel ctrl-panel-particle ${panelOpenState.particle ? 'is-open' : 'is-collapsed'}">
+            ${buildPanelToggleHtml({
+                key: 'particle',
+                title: 'Particle Appearance',
+                summaryText: particleSummaryText,
+                bodyId: 'particle-panel-body'
+            })}
+            <div id="particle-panel-body" class="ctrl-panel-body" ${panelOpenState.particle ? '' : 'hidden'}>
                 ${particleCountHtml}
                 ${trailSegmentsHtml}
                 ${slidersHtml}
@@ -516,19 +565,12 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         </div>
     `;
 
-
-    const particleToggleBtn = el.querySelector('.ctrl-panel-toggle');
-    const particlePanelEl = el.querySelector('.ctrl-panel-particle');
-    const particleBodyEl = el.querySelector('#particle-panel-body');
-
-    syncPanelToggleState(particlePanelEl, particleToggleBtn, particleBodyEl, isParticlePanelOpen);
-
-    particleToggleBtn?.addEventListener('click', () => {
-        isParticlePanelOpen = !isParticlePanelOpen;
-        syncPanelToggleState(particlePanelEl, particleToggleBtn, particleBodyEl, isParticlePanelOpen);
+    bindPanelToggle(el, {
+        key: 'particle',
+        panelSelector: '.ctrl-panel-particle',
+        toggleSelector: '[data-panel-toggle="particle"]',
+        bodyId: 'particle-panel-body'
     });
-
-
 
     el.querySelectorAll('.particle-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -633,7 +675,7 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId, options = 
     if (!el) return;
 
     if (!state.clickedCoord) {
-        el.innerHTML = `<div class="inspector-title">Point Inspector</div><div class="inspector-empty">지구 맵의 지점을 클릭하면 위·경도와 활성 레이어 값을 표시합니다.</div>`;
+        el.innerHTML = `<div class="inspector-title">Earth's Environment</div><div class="inspector-empty">지구의 대기, 해양, 빙하를 모니터링 합니다.</div>`;
         return;
     }
 

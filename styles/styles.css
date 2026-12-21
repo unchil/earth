@@ -531,6 +531,7 @@ body {
     transform: translateX(0) translateY(0);
 }
 
+
 .ctrl-panel-toggle {
     width: 100%;
     display: flex;
@@ -560,6 +561,28 @@ body {
     color: rgba(148, 163, 184, 0.9);
 }
 
+#legend .legend-panel-toggle {
+    margin-bottom: 0;
+}
+#legend.is-open .legend-panel-toggle {
+    margin-bottom: 10px;
+}
+#legend.is-collapsed {
+    max-height: none;
+    overflow: hidden;
+    padding-top: 10px;
+    padding-bottom: 10px;
+}
+#legend.is-collapsed .legend-panel-toggle {
+    padding-bottom: 0;
+    border-bottom: none;
+}
+.legend-panel-body[hidden] {
+    display: none;
+}
+
+
+
 #particle-controls {
     position: fixed;
     right: 16px;
@@ -573,6 +596,12 @@ body {
     padding: 0;
     box-shadow: none;
 }
+
+
+
+
+
+
 
 .status-notice-area {
     display: flex;
@@ -602,80 +631,36 @@ body {
     background: #ef4444;
 }
 
-#legend .legend-panel-toggle {
-    margin-bottom: 0;
+.ctrl-panel-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
 }
-#legend.is-open .legend-panel-toggle {
-    margin-bottom: 10px;
+
+.ctrl-summary-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+    line-height: 1;
+    padding: 3px 6px;
+    border-radius: 4px;
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.14);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 185px;
 }
-#legend.is-collapsed {
-    padding-bottom: 12px;
-}
-#legend.is-collapsed .legend-panel-toggle {
-    padding-bottom: 0;
-    border-bottom: none;
-}
-.legend-panel-body[hidden] {
+
+/* 펼쳐진 상태에서는 본문에 값이 보이므로 요약 배지 숨김 */
+.ctrl-panel.is-open .ctrl-summary-badge,
+#legend.is-open .ctrl-summary-badge {
     display: none;
 }
 
 
-/* #legend 접힘 시 스크롤/높이 잠금 해제 */
-#legend.is-collapsed {
-    max-height: none;
-    overflow: hidden;
-    padding-top: 10px;
-    padding-bottom: 10px;
-}
-
-
-
-.ctrl-panel,
-#legend {
-    transition:
-            padding-top var(--panel-anim-ms) var(--panel-ease),
-            padding-bottom var(--panel-anim-ms) var(--panel-ease),
-            gap var(--panel-anim-ms) var(--panel-ease);
-}
-
-.ctrl-panel-body,
-.legend-panel-body {
-    transition:
-            grid-template-rows var(--panel-anim-ms) var(--panel-ease),
-            opacity var(--panel-fade-ms) ease;
-}
-
-.ctrl-toggle-icon {
-    transition: transform calc(var(--panel-anim-ms) * 0.85) var(--panel-ease);
-}
-
-/* 패널 바디: 열림은 grid, 접힘은 확실히 높이 0으로 수축 */
-.ctrl-panel-body,
-.legend-panel-body {
-    display: grid;
-    grid-template-rows: 1fr;
-    opacity: 1;
-    transition:
-            grid-template-rows 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 0.16s ease;
-}
-
-/* SCALAR 포함 다중 블록일 때도 각 직계 자식이 0으로 줄어들 수 있게 보장 */
-.ctrl-panel-body > *,
-.legend-panel-body > * {
-    min-height: 0;
-    overflow: hidden;
-}
-
-.ctrl-panel.is-collapsed .ctrl-panel-body,
-#legend.is-collapsed .legend-panel-body {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    pointer-events: none;
-}
-
-/* 접힘 완료 후 레이아웃/박스 잔상 완전 제거용 클래스 */
-.ctrl-panel.is-collapsed.is-toggle-settled .ctrl-panel-body,
-#legend.is-collapsed.is-toggle-settled .legend-panel-body {
-    display: none;
-}
