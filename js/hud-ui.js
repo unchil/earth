@@ -18,7 +18,19 @@ import {
 
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
+// --- 하단 중앙 타임라인 플레이어 상태 ---
+const TIMELINE_MIN_STEP = -16;
+const TIMELINE_MAX_STEP = 16;
 
+const timelineState = {
+    step: 0,              // 현재 슬라이더 스텝 (-16 ~ +16, 중앙: 0)
+    lastValidStep: 0,     // 로드 실패 시 롤백할 마지막 정상 스텝
+    isPlaying: false,     // 재생 여부
+    timerId: null,        // setInterval 핸들
+    isLoading: false,     // 중복 호출 방지 플래그
+    playIntervalMs: 1200, // 재생 간격 (ms)
+    lastOnSelectNav: null // 외부 핸들러 참조
+};
 
 
 const panelOpenState = {
@@ -452,9 +464,30 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
         renderDataControlPanel(handlers, containerId);
     });
 
+    /*
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
     });
+
+     */
+
+    el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const navId = btn.getAttribute('data-nav-id');
+            const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
+
+            // 수동 nav 버튼 조작 시 재생 중지 및 슬라이더 스텝 동기화
+            stopTimelinePlayback();
+            syncTimelineStepFromNav(navId, offsetHours);
+
+            handleNavRequest(onSelectNav, navId, offsetHours);
+        });
+    });
+
+    // 하단 중앙 타임라인 UI도 함께 렌더링 및 핸들러 최신화
+    renderBottomTimeline({ onSelectNav });
+
+
 
     el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
@@ -777,3 +810,311 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId, options = 
         }
     });
 }
+
+
+
+
+
+
+
+function getStepHoursForCurrentFlow() {
+    return state.flowType === 'flux' ? 6 : 3;
+}
+
+function clampTimelineStep(step) {
+    return Math.max(TIMELINE_MIN_STEP, Math.min(TIMELINE_MAX_STEP, step));
+}
+
+/**
+ * 우측 패널의 nav 버튼 클릭 시 하단 슬라이더 위치 동기화
+ */
+function syncTimelineStepFromNav(navId, offsetHours) {
+    const stepHours = getStepHoursForCurrentFlow();
+    if (navId === 'current') {
+        timelineState.step = 0;
+        timelineState.lastValidStep = 0;
+        return;
+    }
+
+    const deltaSteps = Math.round(offsetHours / stepHours);
+    if (deltaSteps !== 0) {
+        timelineState.step = clampTimelineStep(timelineState.step + deltaSteps);
+    }
+}
+
+/**
+ * 자동 재생 정지
+ */
+export function stopTimelinePlayback() {
+    if (timelineState.timerId !== null) {
+        clearInterval(timelineState.timerId);
+        timelineState.timerId = null;
+    }
+    timelineState.isPlaying = false;
+    updateBottomTimelineUI();
+}
+
+/**
+ * 데이터 로드 실패 시 예외 처리 (재생 중단, 에러 표시, 슬라이더 롤백)
+ */
+function handleTimelineLoadError(err) {
+    console.error('[Timeline] 데이터 로드 실패:', err);
+
+    stopTimelinePlayback();
+
+    // 직전 정상 위치로 롤백
+    timelineState.step = timelineState.lastValidStep;
+    updateBottomTimelineUI();
+
+    const errMsg = err?.message ? `데이터 로드 실패: ${err.message}` : '데이터를 불러오지 못했습니다. 이전 시점으로 되돌립니다.';
+    state.statusMessage = errMsg;
+    state.progress = {
+        ...state.progress,
+        active: false,
+        phase: 'error',
+        label: 'Load Error',
+        detail: errMsg
+    };
+    renderStatusNotice();
+}
+
+/**
+ * onSelectNav 호출 래퍼 (동기/비동기 에러 및 중복 요청 방지)
+ */
+async function handleNavRequest(onSelectNav, navId, offsetHours, rollbackOnFail = true) {
+    if (typeof onSelectNav !== 'function') return false;
+    if (timelineState.isLoading) return false;
+
+    const prevStep = timelineState.lastValidStep;
+    timelineState.isLoading = true;
+
+    try {
+        const result = await onSelectNav(navId, offsetHours);
+
+        // 상위 로더가 false를 반환하거나 error phase를 세팅한 경우도 실패로 간주
+        if (result === false || state.progress?.phase === 'error') {
+            throw new Error(state.statusMessage || '요청한 시간대의 데이터가 없습니다.');
+        }
+
+        timelineState.lastValidStep = timelineState.step;
+        return true;
+    } catch (err) {
+        if (rollbackOnFail) {
+            timelineState.lastValidStep = prevStep;
+        }
+        handleTimelineLoadError(err);
+        return false;
+    } finally {
+        timelineState.isLoading = false;
+        updateBottomTimelineUI();
+    }
+}
+
+/**
+ * 지정된 스텝 차이만큼 step-forward / step-back 연동 실행
+ */
+async function moveTimelineToStep(nextStep) {
+    const clamped = clampTimelineStep(nextStep);
+    const delta = clamped - timelineState.step;
+    if (delta === 0) return;
+
+    const stepHours = getStepHoursForCurrentFlow();
+    const isForward = delta > 0;
+    const navId = isForward ? 'step-forward' : 'step-back';
+    const offsetHours = delta * stepHours;
+
+    timelineState.step = clamped;
+    updateBottomTimelineUI();
+
+    const ok = await handleNavRequest(timelineState.lastOnSelectNav, navId, offsetHours, true);
+    if (!ok) return;
+
+    // 끝에 도달하면 자동 재생 종료
+    if (timelineState.isPlaying && timelineState.step >= TIMELINE_MAX_STEP) {
+        stopTimelinePlayback();
+    }
+}
+
+/**
+ * 플레이 / 멈춤 토글
+ */
+function toggleTimelinePlayback() {
+    if (timelineState.isPlaying) {
+        stopTimelinePlayback();
+        return;
+    }
+
+    // 이미 +16 끝 지점이면 더 이상 진행할 수 없으므로 안내 후 종료
+    if (timelineState.step >= TIMELINE_MAX_STEP) {
+        state.statusMessage = '최대 시점(+16 스텝)에 도달했습니다.';
+        renderStatusNotice();
+        return;
+    }
+
+    timelineState.isPlaying = true;
+    updateBottomTimelineUI();
+
+    timelineState.timerId = setInterval(() => {
+        if (timelineState.isLoading) return;
+        if (state.progress?.phase === 'error') {
+            stopTimelinePlayback();
+            return;
+        }
+        if (timelineState.step >= TIMELINE_MAX_STEP) {
+            stopTimelinePlayback();
+            return;
+        }
+        moveTimelineToStep(timelineState.step + 1);
+    }, timelineState.playIntervalMs);
+}
+
+/**
+ * 하단 타임라인 DOM 상태만 빠르게 갱신
+ */
+function updateBottomTimelineUI() {
+    const container = document.getElementById('bottom-timeline-hud');
+    if (!container) return;
+
+    const playBtn = container.querySelector('#btn-timeline-play');
+    const slider = container.querySelector('#timeline-step-slider');
+    const stepBadge = container.querySelector('#timeline-step-badge');
+    const timeBadge = container.querySelector('#timeline-time-badge');
+
+    if (playBtn) {
+        playBtn.setAttribute('aria-pressed', String(timelineState.isPlaying));
+        playBtn.setAttribute('aria-label', timelineState.isPlaying ? 'Pause' : 'Play');
+        playBtn.style.borderColor = timelineState.isPlaying ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.22)';
+        playBtn.style.background = timelineState.isPlaying ? 'rgba(14, 165, 233, 0.28)' : 'rgba(15, 23, 42, 0.78)';
+        playBtn.innerHTML = `<span aria-hidden="true">${timelineState.isPlaying ? '⏸' : '▶'}</span>`;
+    }
+
+    if (slider) {
+        slider.value = String(timelineState.step);
+        slider.disabled = timelineState.isLoading;
+    }
+
+    if (stepBadge) {
+        const sign = timelineState.step > 0 ? '+' : '';
+        stepBadge.textContent = `${sign}${timelineState.step} step`;
+    }
+
+    if (timeBadge) {
+        const stepHours = getStepHoursForCurrentFlow();
+        const anchor = state.refTime || getNavAnchorTime();
+        const targetTime = timelineState.step === 0
+            ? (state.refTime || anchor)
+            : shiftTimeString(anchor, timelineState.step * stepHours);
+        timeBadge.textContent = formatNavTimeText(targetTime, navTimeZoneMode);
+    }
+}
+
+/**
+ * 화면 하단 중앙 플레이 버튼 + 슬라이드바 (-16 ~ +16, 초기 중앙 0) 렌더링
+ */
+export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
+    if (typeof onSelectNav === 'function') {
+        timelineState.lastOnSelectNav = onSelectNav;
+    }
+    if (Number.isFinite(playIntervalMs) && playIntervalMs >= 300) {
+        timelineState.playIntervalMs = playIntervalMs;
+    }
+
+    let container = document.getElementById('bottom-timeline-hud');
+    if (!container) {
+        container = document.createElement('div');
+        container.id = 'bottom-timeline-hud';
+        Object.assign(container.style, {
+            position: 'fixed',
+            bottom: '18px',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: '1000',
+            pointerEvents: 'auto',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '10px',
+            padding: '8px 14px',
+            borderRadius: '999px',
+            border: '1px solid rgba(255, 255, 255, 0.2)',
+            background: 'rgba(15, 23, 42, 0.72)',
+            backdropFilter: 'blur(8px)',
+            boxShadow: '0 6px 18px rgba(0, 0, 0, 0.35)',
+            color: '#f8fafc'
+        });
+        document.body.appendChild(container);
+
+        container.innerHTML = `
+            <button
+                type="button"
+                id="btn-timeline-play"
+                aria-pressed="false"
+                aria-label="Play"
+                style="
+                    width: 34px;
+                    height: 34px;
+                    border-radius: 50%;
+                    border: 1px solid rgba(255, 255, 255, 0.22);
+                    background: rgba(15, 23, 42, 0.78);
+                    color: #f8fafc;
+                    font-size: 13px;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    cursor: pointer;
+                    flex-shrink: 0;
+                    transition: all 0.2s ease;
+                "
+            ><span aria-hidden="true">▶</span></button>
+            <div style="display:flex; flex-direction:column; gap:4px; min-width:260px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#cbd5e1;">
+                    <span id="timeline-time-badge">current</span>
+                    <span id="timeline-step-badge">0 step</span>
+                </div>
+                <input
+                    id="timeline-step-slider"
+                    type="range"
+                    min="${TIMELINE_MIN_STEP}"
+                    max="${TIMELINE_MAX_STEP}"
+                    step="1"
+                    value="${timelineState.step}"
+                    aria-label="Timeline step slider (-16 to +16)"
+                    style="width:100%; cursor:pointer; accent-color:#38bdf8;"
+                />
+            </div>
+        `;
+
+        const playBtn = container.querySelector('#btn-timeline-play');
+        const slider = container.querySelector('#timeline-step-slider');
+
+        playBtn?.addEventListener('click', toggleTimelinePlayback);
+
+        // 드래그 중에는 배지 미리보기만 갱신 (과도한 네트워크 요청 방지)
+        slider?.addEventListener('input', (e) => {
+            const previewStep = clampTimelineStep(Number(e.target.value));
+            const stepHours = getStepHoursForCurrentFlow();
+            const stepBadge = container.querySelector('#timeline-step-badge');
+            const timeBadge = container.querySelector('#timeline-time-badge');
+
+            if (stepBadge) {
+                stepBadge.textContent = `${previewStep > 0 ? '+' : ''}${previewStep} step`;
+            }
+            if (timeBadge) {
+                const anchor = state.refTime || getNavAnchorTime();
+                const targetTime = previewStep === 0
+                    ? (state.refTime || anchor)
+                    : shiftTimeString(anchor, previewStep * stepHours);
+                timeBadge.textContent = formatNavTimeText(targetTime, navTimeZoneMode);
+            }
+        });
+
+        // 드래그 완료 시 실제 step-forward / step-back 요청 실행
+        slider?.addEventListener('change', (e) => {
+            const nextStep = clampTimelineStep(Number(e.target.value));
+            stopTimelinePlayback();
+            moveTimelineToStep(nextStep);
+        });
+    }
+
+    updateBottomTimelineUI();
+}
+

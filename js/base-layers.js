@@ -177,7 +177,7 @@ function createLakesLayers(geojson) {
             getElevation: 550,
             lineWidthMinPixels: 0.8,
          //   getFillColor:[6, 15, 32, 220],
-            getFillColor:[10, 22, 46, 200],
+            getFillColor:[10, 22, 46, 255],
          //   getLineColor:[110, 130, 160, 140],
             getLineColor:[140, 165, 195, 160],
             getLineWidth: 0.8
