@@ -116,9 +116,9 @@ function createOceanLayers(geojson) {
             id: 'ocean-50m-layer',
             data: geojson,
             pickable: true,
+            stroked: true,
             filled: true,
-            stroked: false,
-            getFillColor: [4, 10, 24, 225]
+            getFillColor: [4, 10, 24, 255]
         })
     ];
 }
