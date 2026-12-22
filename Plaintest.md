@@ -1,3 +1,6 @@
+
+
+```Plaintest
 ├── index.html                # 메인 HTML 페이지 (Deck.gl 캔버스 컨테이너 #map, 컨트롤 패널, 프로그레스 HUD, 범례 UI)
 └── js/
     ├── app.js                # 애플리케이션 진입점 (DOM 로드 시 Base Layer 로드, Deck 컨트롤러 초기화 및 데이터 수신 루프 실행)
@@ -13,16 +16,5 @@
     ├── particle-trail-layer.js # Deck.gl 커스텀 파티클 글로브 레이어 (유동 텍스처 & 색상 LUT 텍스처를 활용한 3D 동적 파티클 트레일 렌더링)
     ├── scalar-globe-layer.js   # Deck.gl 커스텀 스칼라 글로브 레이어 (3D 구면 메시 상의 바이리니어 보간 및 스케일 LUT 색상 오버레이 렌더링)
     └── time-url-utils.js     # API URL 쿼리 파라미터(time, level) 생성/조작, YYYYMMDDHH 시간 파싱/오프셋 계산 및 위경도 좌표 포맷팅
+```
 
-
-모듈별 주요 역할 요약
-1.app.js: 전체 애플리케이션의 컨트롤러 및 이벤트 연결점.
-2.app-config.js & app-state.js: 애플리케이션 전역 설정 및 캐시 포함 상태 관리.
-3.base-layers.js: 3D 지구본 기본 베이스맵(대륙, 해양, 호수, 경위도선) 렌더링 모듈.
-4.data-fetcher.js: API 비동기 수신 및 프로그레스 HUD 추적 모듈.
-5.deck-controller.js: Deck.gl 뷰포트 및 렌더링 합성 관리자.
-6.flow-config.js: 유동장/스칼라 데이터셋 색상표, 단위, LUT 텍스처 데이터 생성기.
-7.hud-ui.js: 사용자 UI(컨트롤러, 범례, 인스펙터, 프로그레스 바) 렌더링.
-8.luma-particle-config.js & particle-trail-layer.js: Luma.gl/Deck.gl 파티클 흐름(바람/해류) 3D GPU 렌더링.
-9.luma-scalar-config.js & scalar-globe-layer.js: Luma.gl/Deck.gl 연속 스칼라 필드(온도/습도/백화 경보 등) 3D GPU 렌더링.
-10.time-url-utils.js: 시간 계산, 좌표계 정규화 및 URL 쿼리 관리 헬퍼.
