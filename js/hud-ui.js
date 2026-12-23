@@ -16,11 +16,13 @@ import {
     FLOW_SLIDER_CONTROLS
 } from './constants.js';
 
+import { toggleAutoRotate } from './deck-controller.js';
+
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
-const TIMELINE_MIN_STEP = -16;
-const TIMELINE_MAX_STEP = 16;
+const TIMELINE_MIN_STEP = -20;
+const TIMELINE_MAX_STEP = 20;
 
 const timelineState = {
     step: 0,              // 현재 슬라이더 스텝 (-16 ~ +16, 중앙: 0)
@@ -852,6 +854,7 @@ export function stopTimelinePlayback() {
     }
     timelineState.isPlaying = false;
     updateBottomTimelineUI();
+    toggleAutoRotate();
 }
 
 /**
@@ -942,6 +945,8 @@ function toggleTimelinePlayback() {
     if (timelineState.isPlaying) {
         stopTimelinePlayback();
         return;
+    }else {
+        toggleAutoRotate();
     }
 
     // 이미 +16 끝 지점이면 더 이상 진행할 수 없으므로 안내 후 종료
