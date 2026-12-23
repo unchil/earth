@@ -16,7 +16,7 @@ import {
     FLOW_SLIDER_CONTROLS
 } from './constants.js';
 
-import { toggleAutoRotate } from './deck-controller.js';
+import { setAutoRotate } from './deck-controller.js';
 
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
@@ -490,10 +490,33 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
     renderBottomTimeline({ onSelectNav });
 
 
-
+/*
     el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
+*/
+    el.querySelector('#flow-select')?.addEventListener('change', (e) => {
+        const nextFlow = e.target.value;
+        // 1) UI 상에서 current 버튼을 즉시 활성화
+        state.currentTime = 'current';
+        resetTimelineToCurrent();
+
+        // 2) 재생 중이었다면 상태 연동 유지, 멈춰있었다면 정지 유지
+        //    (만약 Flow 변경 시 무조건 멈추고 싶다면 stopTimelinePlayback(true) 호출)
+        onSelectFlow(nextFlow);
+    });
+
+
+
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
     el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
+}
+
+/**
+ * 타임라인을 current(step 0)로 초기화 (Flow 변경 시 호출)
+ */
+export function resetTimelineToCurrent() {
+    timelineState.step = 0;
+    timelineState.lastValidStep = 0;
+    updateBottomTimelineUI();
 }
 
 /**
@@ -854,7 +877,6 @@ export function stopTimelinePlayback() {
     }
     timelineState.isPlaying = false;
     updateBottomTimelineUI();
-
 }
 
 /**
@@ -943,7 +965,7 @@ async function moveTimelineToStep(nextStep) {
  */
 function toggleTimelinePlayback() {
 
-    toggleAutoRotate();
+    setAutoRotate(timelineState.isPlaying);
 
     if (timelineState.isPlaying) {
         stopTimelinePlayback();
@@ -1123,4 +1145,3 @@ export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
 
     updateBottomTimelineUI();
 }
-

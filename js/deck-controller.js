@@ -76,32 +76,12 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     }, durationMs + 150);
 }
 
-/*
-export function toggleAutoRotate(targetDeck = deckInstance) {
-    isAutoRotating = !isAutoRotating;
-    lastFrameTime = performance.now();
+// 1) 자전 상태를 명시적으로 제어하는 내부 함수 (무한 루프 방지용)
+export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
+    const nextState = Boolean(nextRotating);
+    if (isAutoRotating === nextState) return;
 
-    // 자전을 켤 때 현재 뷰 상태가 없으면 초기값으로 보정
-    if (!currentViewState) {
-        currentViewState = { ...APP_CONFIG.initialViewState };
-    }
-
-    renderRotateToggle({
-        isRotating: isAutoRotating,
-        onToggle: () => toggleAutoRotate(targetDeck)
-    });
-}
-
- */
-
-export function toggleAutoRotate(targetDeck = deckInstance) {
-
-    renderRotateToggle({
-        isRotating: isAutoRotating,
-        onToggle: () => toggleAutoRotate(targetDeck)
-    });
-
-    isAutoRotating = !isAutoRotating;
+    isAutoRotating = nextState;
     lastFrameTime = performance.now();
 
     if (!currentViewState) {
@@ -109,7 +89,6 @@ export function toggleAutoRotate(targetDeck = deckInstance) {
     }
 
     if (!isAutoRotating && targetDeck) {
-        // 1) 멈춤 시: controlled viewState 고정을 풀고, 현재 좌표를 initialViewState로 넘겨 드래그/줌 복구
         const base = currentViewState || APP_CONFIG.initialViewState;
         const resetViewState = {
             longitude: normalizeLongitude(base.longitude ?? APP_CONFIG.initialViewState.longitude),
@@ -128,9 +107,21 @@ export function toggleAutoRotate(targetDeck = deckInstance) {
         });
     }
 
-
+    // UI 버튼 갱신 (상태 변경 후 렌더링)
+    renderRotateToggle({
+        isRotating: isAutoRotating,
+        onToggle: () => toggleAutoRotate(targetDeck)
+    });
 }
 
+
+
+// 2) 기존 toggleAutoRotate: 타임라인 재생과 연동
+export function toggleAutoRotate(targetDeck = deckInstance) {
+    const nextRotating = !isAutoRotating;
+    setAutoRotate(nextRotating, targetDeck);
+
+}
 
 async function applyLayerSwitch(targetDeck, {
     label,
