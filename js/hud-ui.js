@@ -854,7 +854,7 @@ export function stopTimelinePlayback() {
     }
     timelineState.isPlaying = false;
     updateBottomTimelineUI();
-    toggleAutoRotate();
+
 }
 
 /**
@@ -942,11 +942,12 @@ async function moveTimelineToStep(nextStep) {
  * 플레이 / 멈춤 토글
  */
 function toggleTimelinePlayback() {
+
+    toggleAutoRotate();
+
     if (timelineState.isPlaying) {
         stopTimelinePlayback();
         return;
-    }else {
-        toggleAutoRotate();
     }
 
     // 이미 +16 끝 지점이면 더 이상 진행할 수 없으므로 안내 후 종료
