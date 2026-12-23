@@ -972,9 +972,8 @@ function toggleTimelinePlayback() {
         return;
     }
 
-    // 이미 +16 끝 지점이면 더 이상 진행할 수 없으므로 안내 후 종료
     if (timelineState.step >= TIMELINE_MAX_STEP) {
-        state.statusMessage = '최대 시점(+16 스텝)에 도달했습니다.';
+        state.statusMessage = `최대 시점(+${TIMELINE_MAX_STEP} 스텝)에 도달했습니다.`;
         renderStatusNotice();
         return;
     }
