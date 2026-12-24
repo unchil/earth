@@ -272,6 +272,7 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
     const flowSection = renderLegendSection(flowLegend, state.flowUnitIndex, (nextIdx) => {
         state.flowUnitIndex = nextIdx;
         renderCombinedLegend(containerId);
+        updateActiveTimeUI();
         renderInspector(APP_CONFIG.inspectorId);
     });
 
@@ -366,6 +367,63 @@ function getActiveTimeDisplayText() {
     return 'current';
 }
 
+
+/**
+ * state.refTime 또는 state.currentTime 변경 후
+ * 패널 전체 리렌더링 없이 시간 배지 텍스트들만 갱신
+ */
+export function updateActiveTimeUI(containerId = APP_CONFIG.controlsId) {
+    const activeTimeText = getActiveTimeDisplayText();
+    const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
+
+    // 1) 우측 상단 Data & Time 패널의 nav-tz-toggle 버튼 갱신
+    const ctrlEl = document.getElementById(containerId);
+    const tzBtn = ctrlEl?.querySelector('.nav-tz-toggle');
+    if (tzBtn) {
+        tzBtn.textContent = `${tzLabel}:${activeTimeText}`;
+        tzBtn.setAttribute('data-tz-mode', navTimeZoneMode);
+    }
+
+    // 1) Current 버튼의 tooltip도 refTime 반영
+    const currentBtn = ctrlEl?.querySelector('.nav-btn[data-nav-id="current"]');
+    if (currentBtn && state.currentTime === 'current' && state.refTime) {
+        currentBtn.setAttribute('data-tooltip', `Current (${state.refTime})`);
+    }
+
+
+    // 2) navButtons 재계산 후 기존 버튼 DOM 동기화
+    const navButtons = getNavButtonsConfig();
+    const btnMap = new Map(navButtons.map((b) => [b.id, b]));
+
+    ctrlEl?.querySelectorAll('.nav-btn[data-nav-id]').forEach((btnEl) => {
+        const navId = btnEl.getAttribute('data-nav-id');
+        const cfg = btnMap.get(navId);
+        if (!cfg) return;
+
+        btnEl.setAttribute('data-offset-hours', String(cfg.offsetHours));
+        btnEl.setAttribute('data-tooltip', cfg.tooltip);
+        btnEl.setAttribute('aria-label', cfg.ariaLabel);
+
+        const isActive =
+            (cfg.id === 'current' && state.currentTime === 'current') ||
+            (cfg.id !== 'current' &&
+                state.currentTime !== 'current' &&
+                cfg.tooltip.endsWith(state.currentTime));
+        btnEl.classList.toggle('active', isActive);
+    });
+
+
+
+
+    // 3) Legend 패널 요약 배지 시간도 함께 동기화 (선택)
+    const legendSummary = document.querySelector('#legend .ctrl-summary-badge');
+    if (legendSummary) {
+        legendSummary.textContent = getLegendPanelSummary();
+    }
+
+    // 4) 하단 중앙 타임라인 시간 배지 갱신
+    updateBottomTimelineUI();
+}
 
 
 /**

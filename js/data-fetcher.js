@@ -7,7 +7,7 @@ import {
     state
 } from './app-state.js';
 import { buildUrlWithLevel, buildUrlWithTime, extractRefTimeFromJson } from './time-url-utils.js';
-import { setProgress } from './hud-ui.js';
+import { setProgress, updateActiveTimeUI } from './hud-ui.js';
 import {
     buildScalarTexturePayload,
     buildWindTexturePayload,
@@ -128,7 +128,10 @@ export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFl
         if (!gribJson || token !== state.sessionToken) return;
 
         const extractedRef = extractRefTimeFromJson(gribJson);
-        if (extractedRef && state.currentTime === 'current') state.refTime = extractedRef;
+        if (extractedRef && state.currentTime === 'current') {
+            state.refTime = extractedRef;
+            updateActiveTimeUI();
+        }
 
         const resolved = resolveFlowType(url, gribJson, flowType);
         state.flowType = resolved;
