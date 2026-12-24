@@ -908,7 +908,12 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         if (refreshedSelect) refreshedSelect.value = name;
 
         showPresetStatusNotice(`프리셋 '${name}' 저장 완료`);
+
+        presetSelect.value = name;
+        selectedParticlePresetName = name;
+
     });
+
 
     // 선택된 프리셋 삭제
     deleteBtn?.addEventListener('click', () => {
@@ -965,147 +970,6 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
     });
 }
 
-/*
-export function renderParticleControlPanel(handlers, containerId = 'particle-controls') {
-    const {
-        onSelectParticleCount,
-        onSelectTrailSegments,
-        onChangeFlowSlider
-    } = handlers;
-
-    const el = document.getElementById(containerId);
-    if (!el) return;
-
-    const currentPreset = FLOW_PRESETS[state.flowType] || {};
-    const currentParticleCount = currentPreset.particleCount ?? 300000;
-
-    const particleCountHtml = `
-        <div class="ctrl-group">
-            <div class="ctrl-label-row">
-                <label class="ctrl-label">Particle Count</label>
-                <span class="nav-time-badge">${currentParticleCount.toLocaleString()}</span>
-            </div>
-            <div class="nav-btn-group particle-btn-group" role="group" aria-label="Particle Count">
-                ${PARTICLE_COUNT_OPTIONS.map((opt) => {
-        const isActive = currentParticleCount === opt.value ? 'active' : '';
-        const tooltipText = `${opt.value.toLocaleString()} particles`;
-        return `
-                        <button
-                            type="button"
-                            class="nav-btn particle-btn ${isActive}"
-                            data-count="${opt.value}"
-                            data-tooltip="${tooltipText}"
-                            aria-label="${tooltipText}"
-                        >${opt.label}</button>
-                    `;
-    }).join('')}
-            </div>
-        </div>
-    `;
-
-    const currentSegments = currentPreset.trailSegments ?? 2;
-    const trailSegmentsHtml = `
-        <div class="ctrl-group">
-            <div class="ctrl-label-row">
-                <label class="ctrl-label">Trail Segments</label>
-                <span class="nav-time-badge">${currentSegments}</span>
-            </div>
-            <div class="nav-btn-group" role="group" aria-label="Trail Segments">
-                ${TRAIL_SEGMENT_OPTIONS.map((opt) => {
-        const isActive = currentSegments === opt.value ? 'active' : '';
-        return `
-                        <button
-                            type="button"
-                            class="nav-btn segment-btn ${isActive}"
-                            data-segments="${opt.value}"
-                        >${opt.label}</button>
-                    `;
-    }).join('')}
-            </div>
-        </div>
-    `;
-
-    const slidersHtml = FLOW_SLIDER_CONTROLS.map((ctrl) => {
-        const val = currentPreset[ctrl.key] ?? ctrl.min;
-        return `
-            <div class="ctrl-group">
-                <div class="ctrl-label-row">
-                    <label class="ctrl-label" for="slider-${ctrl.key}">${ctrl.label}</label>
-                    <span class="nav-time-badge" id="val-${ctrl.key}">${ctrl.format(val)}</span>
-                </div>
-                <input
-                    id="slider-${ctrl.key}"
-                    class="ctrl-slider"
-                    type="range"
-                    data-key="${ctrl.key}"
-                    min="${ctrl.min}"
-                    max="${ctrl.max}"
-                    step="${ctrl.step}"
-                    value="${val}"
-                />
-            </div>
-        `;
-    }).join('');
-
-    const particleSummaryText = getParticlePanelSummary();
-
-
-
-    el.innerHTML = `
-        <div class="ctrl-panel ctrl-panel-particle ${panelOpenState.particle ? 'is-open' : 'is-collapsed'}">
-            ${buildPanelToggleHtml({
-                key: 'particle',
-                title: 'Particle Appearance',
-                summaryText: particleSummaryText,
-                bodyId: 'particle-panel-body'
-            })}
-            <div id="particle-panel-body" class="ctrl-panel-body" ${panelOpenState.particle ? '' : 'hidden'}>
-                ${particleCountHtml}
-                ${trailSegmentsHtml}
-                ${slidersHtml}
-            </div>
-        </div>
-    `;
-
-    bindPanelToggle(el, {
-        key: 'particle',
-        panelSelector: '.ctrl-panel-particle',
-        toggleSelector: '[data-panel-toggle="particle"]',
-        bodyId: 'particle-panel-body'
-    });
-
-    el.querySelectorAll('.particle-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const nextCount = Number(btn.getAttribute('data-count'));
-            if (typeof onSelectParticleCount === 'function') {
-                onSelectParticleCount(nextCount);
-            }
-        });
-    });
-
-    el.querySelectorAll('.segment-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const nextSeg = Number(btn.getAttribute('data-segments'));
-            if (typeof onSelectTrailSegments === 'function') {
-                onSelectTrailSegments(nextSeg);
-            }
-        });
-    });
-
-    el.querySelectorAll('.ctrl-slider').forEach((input) => {
-        input.addEventListener('input', (e) => {
-            const key = e.target.getAttribute('data-key');
-            const val = Number(e.target.value);
-            const meta = FLOW_SLIDER_CONTROLS.find((c) => c.key === key);
-            const badgeEl = el.querySelector(`#val-${key}`);
-            if (badgeEl && meta) badgeEl.textContent = meta.format(val);
-            if (typeof onChangeFlowSlider === 'function') {
-                onChangeFlowSlider(key, val);
-            }
-        });
-    });
-}
-*/
 
 
 
