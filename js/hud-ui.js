@@ -871,6 +871,12 @@ function syncTimelineStepFromNav(navId, offsetHours) {
  * 자동 재생 정지
  */
 export function stopTimelinePlayback() {
+
+    if( timelineState.step >= TIMELINE_MAX_STEP ){
+        state.statusMessage = `최대 시점(+${TIMELINE_MAX_STEP} 스텝)에 도달했습니다.`;
+        renderStatusNotice();
+    }
+
     if (timelineState.timerId !== null) {
         clearInterval(timelineState.timerId);
         timelineState.timerId = null;
@@ -967,14 +973,8 @@ function toggleTimelinePlayback() {
 
     setAutoRotate(timelineState.isPlaying);
 
-    if (timelineState.isPlaying) {
+    if (timelineState.isPlaying ) {
         stopTimelinePlayback();
-        return;
-    }
-
-    if (timelineState.step >= TIMELINE_MAX_STEP) {
-        state.statusMessage = `최대 시점(+${TIMELINE_MAX_STEP} 스텝)에 도달했습니다.`;
-        renderStatusNotice();
         return;
     }
 
