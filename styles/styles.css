@@ -588,7 +588,7 @@ body {
     right: 16px;
     bottom: 20px;
     width: 300px;
-    max-height: calc(50vh - 24px);
+    max-height: calc(60vh - 24px);
     overflow-y: auto;
     z-index: 20;
     background: transparent;
