@@ -113,11 +113,6 @@ function getParticlePanelSummary() {
 
 function getLegendPanelSummary() {
 
-    const activeTime = getActiveTimeDisplayText();
-    if (activeTime) {
-        const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
-        return `${tzLabel} ${activeTime}`;
-    }
     return '';
 }
 
@@ -272,7 +267,6 @@ export function renderCombinedLegend(containerId = APP_CONFIG.legendId) {
     const flowSection = renderLegendSection(flowLegend, state.flowUnitIndex, (nextIdx) => {
         state.flowUnitIndex = nextIdx;
         renderCombinedLegend(containerId);
-        updateActiveTimeUI();
         renderInspector(APP_CONFIG.inspectorId);
     });
 
