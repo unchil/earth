@@ -18,6 +18,7 @@ import {
 
 import { setAutoRotate } from './deck-controller.js';
 
+let presetStatusTimerId = null;
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
@@ -40,6 +41,140 @@ const panelOpenState = {
     particle: true,
     legend: true
 };
+
+// --- 파티클 프리셋 쿠키 관리 ---
+const PARTICLE_PRESET_COOKIE_NAME = 'earth_particle_presets';
+const COOKIE_MAX_AGE_DAYS = 7;
+let selectedParticlePresetName = '';
+
+const INITIAL_FLOW_PRESETS = Object.fromEntries(
+    Object.entries(FLOW_PRESETS).map(([flowKey, preset]) => [
+        flowKey,
+        {
+            particleCount: preset.particleCount,
+            trailSegments: preset.trailSegments,
+            ...Object.fromEntries(
+                FLOW_SLIDER_CONTROLS.map((ctrl) => [ctrl.key, preset[ctrl.key]])
+            )
+        }
+    ])
+);
+
+
+/**
+ * 프리셋 관련 상태 메시지를 표시하고 지정된 초(seconds) 뒤에 제거
+ */
+export function showPresetStatusNotice(message, seconds = 3, containerId = APP_CONFIG.controlsId) {
+    if (presetStatusTimerId !== null) {
+        clearTimeout(presetStatusTimerId);
+        presetStatusTimerId = null;
+    }
+
+    state.statusMessage = message;
+    renderStatusNotice(containerId);
+
+    if (!message || !Number.isFinite(seconds) || seconds <= 0) return;
+
+    const expectedMessage = message;
+    presetStatusTimerId = setTimeout(() => {
+        presetStatusTimerId = null;
+        // 그 사이에 다른 메시지로 바뀌었으면 덮어쓰지 않음
+        if (state.statusMessage === expectedMessage) {
+            state.statusMessage = '';
+            renderStatusNotice(containerId);
+        }
+    }, seconds * 1000);
+}
+
+
+function getDefaultParticlePreset(flowType = state.flowType) {
+    const base = INITIAL_FLOW_PRESETS[flowType] || {};
+    const snapshot = {
+        particleCount: base.particleCount ?? 300000,
+        trailSegments: base.trailSegments ?? 2
+    };
+    FLOW_SLIDER_CONTROLS.forEach((ctrl) => {
+        snapshot[ctrl.key] = base[ctrl.key] ?? ctrl.min;
+    });
+    return snapshot;
+}
+
+
+function getCookie(name) {
+    const target = `${name}=`;
+    const parts = document.cookie ? document.cookie.split('; ') : [];
+    for (const part of parts) {
+        if (part.startsWith(target)) {
+            return decodeURIComponent(part.slice(target.length));
+        }
+    }
+    return null;
+}
+
+function setCookie(name, value, days = COOKIE_MAX_AGE_DAYS) {
+    const maxAge = days * 24 * 60 * 60;
+    document.cookie = `${name}=${encodeURIComponent(value)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+}
+
+function loadSavedParticlePresets() {
+    try {
+        const raw = getCookie(PARTICLE_PRESET_COOKIE_NAME);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw);
+        return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+        console.warn('[Preset] 쿠키 파싱 실패:', e);
+        return {};
+    }
+}
+
+function saveParticlePresetsToCookie(presetsMap) {
+    try {
+        setCookie(PARTICLE_PRESET_COOKIE_NAME, JSON.stringify(presetsMap));
+    } catch (e) {
+        console.warn('[Preset] 쿠키 저장 실패:', e);
+    }
+}
+
+function captureCurrentParticlePreset() {
+    const current = FLOW_PRESETS[state.flowType] || {};
+    const snapshot = {
+        particleCount: current.particleCount ?? 300000,
+        trailSegments: current.trailSegments ?? 2
+    };
+    FLOW_SLIDER_CONTROLS.forEach((ctrl) => {
+        snapshot[ctrl.key] = current[ctrl.key] ?? ctrl.min;
+    });
+    return snapshot;
+}
+
+function applyParticlePreset(presetData, handlers) {
+    if (!presetData) return;
+
+    if (
+        Number.isFinite(presetData.particleCount) &&
+        typeof handlers.onSelectParticleCount === 'function'
+    ) {
+        handlers.onSelectParticleCount(presetData.particleCount);
+    }
+
+    if (
+        Number.isFinite(presetData.trailSegments) &&
+        typeof handlers.onSelectTrailSegments === 'function'
+    ) {
+        handlers.onSelectTrailSegments(presetData.trailSegments);
+    }
+
+    if (typeof handlers.onChangeFlowSlider === 'function') {
+        FLOW_SLIDER_CONTROLS.forEach((ctrl) => {
+            if (Number.isFinite(presetData[ctrl.key])) {
+                handlers.onChangeFlowSlider(ctrl.key, presetData[ctrl.key]);
+            }
+        });
+    }
+}
+
+
 
 function buildPanelToggleHtml({ key, title, summaryText, bodyId, extraClass = '' }) {
     const isOpen = panelOpenState[key];
@@ -562,9 +697,273 @@ export function resetTimelineToCurrent() {
     updateBottomTimelineUI();
 }
 
+
+function getSelectedParticlePresetName() {
+    return selectedParticlePresetName;
+}
+
+
+
+function defaultPreset(handlers, containerId = 'particle-controls') {
+    selectedParticlePresetName = '';
+    const defaultPresetData = getDefaultParticlePreset(state.flowType);
+    Object.assign(FLOW_PRESETS[state.flowType] || {}, defaultPresetData);
+
+    if (handlers) {
+        applyParticlePreset(defaultPresetData, handlers);
+        renderParticleControlPanel(handlers, containerId);
+    }
+
+    showPresetStatusNotice('파티클 설정을 초기값으로 리셋했습니다.');
+}
+
+
 /**
  * 2) 파티클 렌더링 제어 패널 (우측 하단 #particle-controls)
  */
+
+export function renderParticleControlPanel(handlers, containerId = 'particle-controls') {
+    const {
+        onSelectParticleCount,
+        onSelectTrailSegments,
+        onChangeFlowSlider
+    } = handlers;
+
+    const el = document.getElementById(containerId);
+    if (!el) return;
+
+    const currentPreset = FLOW_PRESETS[state.flowType] || {};
+    const currentParticleCount = currentPreset.particleCount ?? 300000;
+    const savedPresets = loadSavedParticlePresets();
+    const presetNames = Object.keys(savedPresets);
+
+    const presetManagerHtml = `
+        <div class="ctrl-group">
+            <div class="ctrl-label-row">
+                <label class="ctrl-label" for="particle-preset-select">Presets</label>
+                 ${ selectedParticlePresetName ? `<span class="nav-time-badge">${selectedParticlePresetName}</span>` : ''}
+            </div>
+            <div style="display:flex; gap:6px; align-items:center;">
+                <select id="particle-preset-select" class="ctrl-select" style="flex:1; min-width:0;">
+                    <option value="">default</option>
+                    ${presetNames.map((name) => `<option value="${name}">${name}</option>`).join('')}
+                </select>
+                <button
+                    type="button"
+                    id="btn-save-particle-preset"
+                    class="nav-btn"
+                    title="현재 설정을 쿠키에 저장"
+                    style="padding: 0 10px; white-space: nowrap; font-size: 12px;"
+                >Save</button>
+                <button
+                    type="button"
+                    id="btn-delete-particle-preset"
+                    class="nav-btn"
+                    title="선택한 프리셋 삭제"
+                    style="padding: 0 8px; white-space: nowrap; font-size: 12px;"
+                >Del</button>
+            </div>
+        </div>
+    `;
+
+
+    const particleCountHtml = `
+        <div class="ctrl-group">
+            <div class="ctrl-label-row">
+                <label class="ctrl-label">Particle Count</label>
+                <span class="nav-time-badge">${currentParticleCount.toLocaleString()}</span>
+            </div>
+            <div class="nav-btn-group particle-btn-group" role="group" aria-label="Particle Count">
+                ${PARTICLE_COUNT_OPTIONS.map((opt) => {
+        const isActive = currentParticleCount === opt.value ? 'active' : '';
+        const tooltipText = `${opt.value.toLocaleString()} particles`;
+        return `
+                        <button
+                            type="button"
+                            class="nav-btn particle-btn ${isActive}"
+                            data-count="${opt.value}"
+                            data-tooltip="${tooltipText}"
+                            aria-label="${tooltipText}"
+                        >${opt.label}</button>
+                    `;
+    }).join('')}
+            </div>
+        </div>
+    `;
+
+    const currentSegments = currentPreset.trailSegments ?? 2;
+    const trailSegmentsHtml = `
+        <div class="ctrl-group">
+            <div class="ctrl-label-row">
+                <label class="ctrl-label">Trail Segments</label>
+                <span class="nav-time-badge">${currentSegments}</span>
+            </div>
+            <div class="nav-btn-group" role="group" aria-label="Trail Segments">
+                ${TRAIL_SEGMENT_OPTIONS.map((opt) => {
+        const isActive = currentSegments === opt.value ? 'active' : '';
+        return `
+                        <button
+                            type="button"
+                            class="nav-btn segment-btn ${isActive}"
+                            data-segments="${opt.value}"
+                        >${opt.label}</button>
+                    `;
+    }).join('')}
+            </div>
+        </div>
+    `;
+
+    const slidersHtml = FLOW_SLIDER_CONTROLS.map((ctrl) => {
+        const val = currentPreset[ctrl.key] ?? ctrl.min;
+        return `
+            <div class="ctrl-group">
+                <div class="ctrl-label-row">
+                    <label class="ctrl-label" for="slider-${ctrl.key}">${ctrl.label}</label>
+                    <span class="nav-time-badge" id="val-${ctrl.key}">${ctrl.format(val)}</span>
+                </div>
+                <input
+                    id="slider-${ctrl.key}"
+                    class="ctrl-slider"
+                    type="range"
+                    data-key="${ctrl.key}"
+                    min="${ctrl.min}"
+                    max="${ctrl.max}"
+                    step="${ctrl.step}"
+                    value="${val}"
+                />
+            </div>
+        `;
+    }).join('');
+
+    const particleSummaryText = getParticlePanelSummary();
+
+    el.innerHTML = `
+        <div class="ctrl-panel ctrl-panel-particle ${panelOpenState.particle ? 'is-open' : 'is-collapsed'}">
+            ${buildPanelToggleHtml({
+        key: 'particle',
+        title: 'Particle Appearance',
+        summaryText: particleSummaryText,
+        bodyId: 'particle-panel-body'
+    })}
+            <div id="particle-panel-body" class="ctrl-panel-body" ${panelOpenState.particle ? '' : 'hidden'}>
+                ${presetManagerHtml}
+                ${particleCountHtml}
+                ${trailSegmentsHtml}
+                ${slidersHtml}
+            </div>
+        </div>
+    `;
+
+    bindPanelToggle(el, {
+        key: 'particle',
+        panelSelector: '.ctrl-panel-particle',
+        toggleSelector: '[data-panel-toggle="particle"]',
+        bodyId: 'particle-panel-body'
+    });
+
+    // --- 프리셋 저장 / 로드 / 삭제 이벤트 바인딩 ---
+    const presetSelect = el.querySelector('#particle-preset-select');
+    const saveBtn = el.querySelector('#btn-save-particle-preset');
+    const deleteBtn = el.querySelector('#btn-delete-particle-preset');
+
+    // 드롭다운 선택 시 프리셋 즉시 적용
+    presetSelect?.addEventListener('change', (e) => {
+        const selectedName = e.target.value;
+
+        // PRESET("") 선택 시 이름 및 설정값 초기화
+        if (!selectedName) {
+            defaultPreset(handlers, containerId);
+            return;
+        }
+
+        const presets = loadSavedParticlePresets();
+        const targetPreset = presets[selectedName];
+        if (!targetPreset) return;
+
+        selectedParticlePresetName = selectedName;
+
+        applyParticlePreset(targetPreset, handlers);
+
+        // UI(슬라이더, 버튼, 배지)도 즉시 최신 값으로 반영
+        renderParticleControlPanel(handlers, containerId);
+        const refreshedSelect = el.querySelector('#particle-preset-select');
+        if (refreshedSelect) refreshedSelect.value = selectedName;
+
+    });
+
+    // 현재 설정값 쿠키에 저장
+    saveBtn?.addEventListener('click', () => {
+        const defaultName = `${state.flowType}-${formatCompactCount(currentParticleCount)}`;
+        const name = window.prompt('저장할 프리셋 이름을 입력하세요:', defaultName)?.trim();
+        if (!name) return;
+
+        const presets = loadSavedParticlePresets();
+        presets[name] = captureCurrentParticlePreset();
+        saveParticlePresetsToCookie(presets);
+
+        renderParticleControlPanel(handlers, containerId);
+        const refreshedSelect = el.querySelector('#particle-preset-select');
+        if (refreshedSelect) refreshedSelect.value = name;
+
+        showPresetStatusNotice(`프리셋 '${name}' 저장 완료`);
+    });
+
+    // 선택된 프리셋 삭제
+    deleteBtn?.addEventListener('click', () => {
+        const selectedName = presetSelect?.value;
+        if (!selectedName) {
+            showPresetStatusNotice( '삭제할 프리셋을 먼저 선택하세요.');
+            return;
+        }
+
+        const presets = loadSavedParticlePresets();
+        if (!(selectedName in presets)) return;
+
+        delete presets[selectedName];
+        saveParticlePresetsToCookie(presets);
+
+        defaultPreset(handlers, containerId);
+
+        renderParticleControlPanel(handlers, containerId);
+
+        showPresetStatusNotice(`프리셋 '${selectedName}' 삭제 완료`);
+
+        return;
+    });
+
+    el.querySelectorAll('.particle-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextCount = Number(btn.getAttribute('data-count'));
+            if (typeof onSelectParticleCount === 'function') {
+                onSelectParticleCount(nextCount);
+            }
+        });
+    });
+
+    el.querySelectorAll('.segment-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const nextSeg = Number(btn.getAttribute('data-segments'));
+            if (typeof onSelectTrailSegments === 'function') {
+                onSelectTrailSegments(nextSeg);
+            }
+        });
+    });
+
+    el.querySelectorAll('.ctrl-slider').forEach((input) => {
+        input.addEventListener('input', (e) => {
+            const key = e.target.getAttribute('data-key');
+            const val = Number(e.target.value);
+            const meta = FLOW_SLIDER_CONTROLS.find((c) => c.key === key);
+            const badgeEl = el.querySelector(`#val-${key}`);
+            if (badgeEl && meta) badgeEl.textContent = meta.format(val);
+            if (typeof onChangeFlowSlider === 'function') {
+                onChangeFlowSlider(key, val);
+            }
+        });
+    });
+}
+
+/*
 export function renderParticleControlPanel(handlers, containerId = 'particle-controls') {
     const {
         onSelectParticleCount,
@@ -704,6 +1103,8 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         });
     });
 }
+*/
+
 
 
 /**
