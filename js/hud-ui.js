@@ -330,15 +330,15 @@ function getNavButtonsConfig() {
             icon: '⟳',
             ariaLabel: 'Current',
             offsetHours: 0,
-            tooltip: state.refTime ? `Current (ref: ${state.refTime})` : 'Current'
+            tooltip: state.refTime ? `current → ${state.refTime}` : 'current'
         }];
     }
 
     const stepHours = state.flowType === 'flux' ? 6 : 3;
     const anchor = getNavAnchorTime();
     const currentLabel = state.currentTime === 'current'
-        ? (state.refTime ? `Current (${state.refTime})` : 'Current')
-        : `Reset to Current (${state.currentTime} → current)`;
+        ? (state.refTime ? `current → ${state.refTime}` : 'current')
+        : `current → ${state.refTime}`;
 
     return [
         { id: 'backward', icon: '⏮', ariaLabel: 'Backward (-1 day)', offsetHours: -24, tooltip: `-1 day → ${shiftTimeString(anchor, -24)}` },
@@ -356,7 +356,7 @@ function getActiveTimeDisplayText() {
         return formatNavTimeText(state.currentTime, navTimeZoneMode);
     }
     if (state.refTime) {
-        return formatNavTimeText(`${state.refTime} (current)`, navTimeZoneMode);
+        return formatNavTimeText(state.refTime, navTimeZoneMode);
     }
     return 'current';
 }
