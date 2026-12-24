@@ -663,6 +663,9 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
             syncTimelineStepFromNav(navId, offsetHours);
 
             handleNavRequest(onSelectNav, navId, offsetHours);
+
+
+
         });
     });
 
@@ -677,9 +680,13 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
         state.currentTime = 'current';
         resetTimelineToCurrent();
 
+
+        defaultPreset(handlers, containerId);
+
         // 2) 재생 중이었다면 상태 연동 유지, 멈춰있었다면 정지 유지
         //    (만약 Flow 변경 시 무조건 멈추고 싶다면 stopTimelinePlayback(true) 호출)
         onSelectFlow(nextFlow);
+
     });
 
 
@@ -737,6 +744,7 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
     const savedPresets = loadSavedParticlePresets();
     const presetNames = Object.keys(savedPresets);
 
+
     const presetManagerHtml = `
         <div class="ctrl-group">
             <div class="ctrl-label-row">
@@ -744,10 +752,14 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
                  ${ selectedParticlePresetName ? `<span class="nav-time-badge">${selectedParticlePresetName}</span>` : ''}
             </div>
             <div style="display:flex; gap:6px; align-items:center;">
+
                 <select id="particle-preset-select" class="ctrl-select" style="flex:1; min-width:0;">
-                    <option value="">default</option>
-                    ${presetNames.map((name) => `<option value="${name}">${name}</option>`).join('')}
+                    <option value="" ${!selectedParticlePresetName ? 'selected' : ''}>default</option>
+                    ${presetNames.map((name) => `<option value="${name}" ${selectedParticlePresetName === name ? 'selected' : ''}>${name}</option>
+                    `).join('')}
                 </select>
+                
+
                 <button
                     type="button"
                     id="btn-save-particle-preset"
