@@ -518,13 +518,6 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
         renderDataControlPanel(handlers, containerId);
     });
 
-    /*
-    el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
-        btn.addEventListener('click', () => onSelectNav(btn.getAttribute('data-nav-id'), Number(btn.getAttribute('data-offset-hours')) || 0));
-    });
-
-     */
-
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const navId = btn.getAttribute('data-nav-id');
@@ -542,9 +535,7 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
     renderBottomTimeline({ onSelectNav });
 
 
-/*
-    el.querySelector('#flow-select')?.addEventListener('change', (e) => onSelectFlow(e.target.value));
-*/
+
     el.querySelector('#flow-select')?.addEventListener('change', (e) => {
         const nextFlow = e.target.value;
         // 1) UI 상에서 current 버튼을 즉시 활성화
@@ -1078,12 +1069,13 @@ function updateBottomTimelineUI() {
     }
 
     if (timeBadge) {
+        const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
         const stepHours = getStepHoursForCurrentFlow();
         const anchor = state.refTime || getNavAnchorTime();
         const targetTime = timelineState.step === 0
             ? (state.refTime || anchor)
             : shiftTimeString(anchor, timelineState.step * stepHours);
-        timeBadge.textContent = formatNavTimeText(targetTime, navTimeZoneMode);
+        timeBadge.textContent = tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode);
     }
 }
 
