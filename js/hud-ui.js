@@ -889,6 +889,8 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         const refreshedSelect = el.querySelector('#particle-preset-select');
         if (refreshedSelect) refreshedSelect.value = selectedName;
 
+        showPresetStatusNotice(`프리셋 '${selectedName}' 적용 완료`);
+
     });
 
     // 현재 설정값 쿠키에 저장
