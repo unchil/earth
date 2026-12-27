@@ -282,36 +282,6 @@ function formatNavTimeText(rawTime, tzMode = navTimeZoneMode) {
     return `${year}/${month}/${day} ${hour} hour${suffix}`;
 }
 
-
-
-function formatNavTimeLinkFormat(rawTime , offsetHourstz = 0 , tzMode = navTimeZoneMode) {
-    if (!rawTime || rawTime === 'current') return 'current';
-
-    // "2026122006 (current)" 같은 형태도 대응
-    const match = String(rawTime).match(/^(\d{10})(.*)$/);
-    if (!match) return String(rawTime);
-
-    const [, ymdh, suffix] = match;
-    const date = parseUtcYmdh(ymdh);
-    if (!date || Number.isNaN(date.getTime())) return String(rawTime);
-
-    const pad2 = (n) => String(n).padStart(2, '0');
-    const isLocal = tzMode === 'local';
-
-
-    const shiftedDate = new Date(date.getTime() + offsetHourstz * 3600 * 1000);
-
-    const year = isLocal ? shiftedDate.getFullYear() : shiftedDate.getUTCFullYear();
-    const month = pad2((isLocal ? shiftedDate.getMonth() : shiftedDate.getUTCMonth()) + 1);
-    const day = pad2(isLocal ? shiftedDate.getDate() : shiftedDate.getUTCDate());
-    const hour = pad2(isLocal ? shiftedDate.getHours() : shiftedDate.getUTCHours());
-
-    return `${year}${String( month).padStart(2, '0')}${  String( day).padStart(2, '0')}${ String(hour).padStart(2, '0') }`;
-
-}
-
-
-
 function ensureProgressElement() {
     let el = document.getElementById('progress');
     if (!el) {
@@ -500,17 +470,14 @@ function getNavButtonsConfig() {
     }
 
     const stepHours = state.flowType === 'flux' ? 6 : 3;
-    const anchor = getNavAnchorTime();
-    const currentLabel = state.currentTime === 'current'
-        ? (state.refTime ? `current → ${ formatNavTimeLinkFormat(state.refTime) }` : 'current')
-        : `current → ${ formatNavTimeLinkFormat(state.refTime )}`;
+
 
     return [
-        { id: 'backward', icon: '⏮', ariaLabel: 'Backward (-1 day)', offsetHours: -24, tooltip: `-1 day → ${formatNavTimeLinkFormat(anchor, -24)}` },
-        { id: 'step-back', icon: '◀', ariaLabel: `Step Back (-${stepHours} hour)`, offsetHours: -stepHours, tooltip: `-${stepHours} hour → ${formatNavTimeLinkFormat(anchor, -stepHours)}` },
-        { id: 'current', icon: '●', ariaLabel: 'Current', offsetHours: 0, tooltip: currentLabel },
-        { id: 'step-forward', icon: '▶', ariaLabel: `Step Forward (+${stepHours} hour)`, offsetHours: stepHours, tooltip: `+${stepHours} hour → ${formatNavTimeLinkFormat(anchor, stepHours)}` },
-        { id: 'forward', icon: '⏭', ariaLabel: 'Forward (+1 day)', offsetHours: 24, tooltip: `+1 day → ${formatNavTimeLinkFormat(anchor, 24)}` }
+        { id: 'backward', icon: '⏮', ariaLabel: 'Backward (-1 day)', offsetHours: -24, tooltip: `-1 day` },
+        { id: 'step-back', icon: '◀', ariaLabel: `Step Back (-${stepHours} hour)`, offsetHours: -stepHours, tooltip: `-${stepHours} hour` },
+        { id: 'current', icon: '●', ariaLabel: 'Current', offsetHours: 0, tooltip: `current` },
+        { id: 'step-forward', icon: '▶', ariaLabel: `Step Forward (+${stepHours} hour)`, offsetHours: stepHours, tooltip: `+${stepHours} hour` },
+        { id: 'forward', icon: '⏭', ariaLabel: 'Forward (+1 day)', offsetHours: 24, tooltip: `+1 day` }
     ];
 }
 
@@ -542,36 +509,6 @@ export function updateActiveTimeUI(containerId = APP_CONFIG.controlsId) {
         tzBtn.textContent = `${tzLabel}:${activeTimeText}`;
         tzBtn.setAttribute('data-tz-mode', navTimeZoneMode);
     }
-
-    // 1) Current 버튼의 tooltip도 refTime 반영
-    const currentBtn = ctrlEl?.querySelector('.nav-btn[data-nav-id="current"]');
-    if (currentBtn && state.currentTime === 'current' && state.refTime) {
-        currentBtn.setAttribute('data-tooltip', `Current (${state.refTime})`);
-    }
-
-
-    // 2) navButtons 재계산 후 기존 버튼 DOM 동기화
-    const navButtons = getNavButtonsConfig();
-    const btnMap = new Map(navButtons.map((b) => [b.id, b]));
-
-    ctrlEl?.querySelectorAll('.nav-btn[data-nav-id]').forEach((btnEl) => {
-        const navId = btnEl.getAttribute('data-nav-id');
-        const cfg = btnMap.get(navId);
-        if (!cfg) return;
-
-        btnEl.setAttribute('data-offset-hours', String(cfg.offsetHours));
-        btnEl.setAttribute('data-tooltip', cfg.tooltip);
-        btnEl.setAttribute('aria-label', cfg.ariaLabel);
-
-        const isActive =
-            (cfg.id === 'current' && state.currentTime === 'current') ||
-            (cfg.id !== 'current' &&
-                state.currentTime !== 'current' &&
-                cfg.tooltip.endsWith(state.currentTime));
-        btnEl.classList.toggle('active', isActive);
-    });
-
-
 
     updateBottomTimelineUI();
 }
