@@ -282,6 +282,36 @@ function formatNavTimeText(rawTime, tzMode = navTimeZoneMode) {
     return `${year}/${month}/${day} ${hour} hour${suffix}`;
 }
 
+
+
+function formatNavTimeLinkFormat(rawTime , offsetHourstz = 0 , tzMode = navTimeZoneMode) {
+    if (!rawTime || rawTime === 'current') return 'current';
+
+    // "2026122006 (current)" 같은 형태도 대응
+    const match = String(rawTime).match(/^(\d{10})(.*)$/);
+    if (!match) return String(rawTime);
+
+    const [, ymdh, suffix] = match;
+    const date = parseUtcYmdh(ymdh);
+    if (!date || Number.isNaN(date.getTime())) return String(rawTime);
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const isLocal = tzMode === 'local';
+
+
+    const shiftedDate = new Date(date.getTime() + offsetHourstz * 3600 * 1000);
+
+    const year = isLocal ? shiftedDate.getFullYear() : shiftedDate.getUTCFullYear();
+    const month = pad2((isLocal ? shiftedDate.getMonth() : shiftedDate.getUTCMonth()) + 1);
+    const day = pad2(isLocal ? shiftedDate.getDate() : shiftedDate.getUTCDate());
+    const hour = pad2(isLocal ? shiftedDate.getHours() : shiftedDate.getUTCHours());
+
+    return `${year}${String( month).padStart(2, '0')}${  String( day).padStart(2, '0')}${ String(hour).padStart(2, '0') }`;
+
+}
+
+
+
 function ensureProgressElement() {
     let el = document.getElementById('progress');
     if (!el) {
@@ -472,15 +502,15 @@ function getNavButtonsConfig() {
     const stepHours = state.flowType === 'flux' ? 6 : 3;
     const anchor = getNavAnchorTime();
     const currentLabel = state.currentTime === 'current'
-        ? (state.refTime ? `current → ${state.refTime}` : 'current')
-        : `current → ${state.refTime}`;
+        ? (state.refTime ? `current → ${ formatNavTimeLinkFormat(state.refTime) }` : 'current')
+        : `current → ${ formatNavTimeLinkFormat(state.refTime )}`;
 
     return [
-        { id: 'backward', icon: '⏮', ariaLabel: 'Backward (-1 day)', offsetHours: -24, tooltip: `-1 day → ${shiftTimeString(anchor, -24)}` },
-        { id: 'step-back', icon: '◀', ariaLabel: `Step Back (-${stepHours} hour)`, offsetHours: -stepHours, tooltip: `-${stepHours} hour → ${shiftTimeString(anchor, -stepHours)}` },
+        { id: 'backward', icon: '⏮', ariaLabel: 'Backward (-1 day)', offsetHours: -24, tooltip: `-1 day → ${formatNavTimeLinkFormat(anchor, -24)}` },
+        { id: 'step-back', icon: '◀', ariaLabel: `Step Back (-${stepHours} hour)`, offsetHours: -stepHours, tooltip: `-${stepHours} hour → ${formatNavTimeLinkFormat(anchor, -stepHours)}` },
         { id: 'current', icon: '●', ariaLabel: 'Current', offsetHours: 0, tooltip: currentLabel },
-        { id: 'step-forward', icon: '▶', ariaLabel: `Step Forward (+${stepHours} hour)`, offsetHours: stepHours, tooltip: `+${stepHours} hour → ${shiftTimeString(anchor, stepHours)}` },
-        { id: 'forward', icon: '⏭', ariaLabel: 'Forward (+1 day)', offsetHours: 24, tooltip: `+1 day → ${shiftTimeString(anchor, 24)}` }
+        { id: 'step-forward', icon: '▶', ariaLabel: `Step Forward (+${stepHours} hour)`, offsetHours: stepHours, tooltip: `+${stepHours} hour → ${formatNavTimeLinkFormat(anchor, stepHours)}` },
+        { id: 'forward', icon: '⏭', ariaLabel: 'Forward (+1 day)', offsetHours: 24, tooltip: `+1 day → ${formatNavTimeLinkFormat(anchor, 24)}` }
     ];
 }
 
@@ -543,14 +573,6 @@ export function updateActiveTimeUI(containerId = APP_CONFIG.controlsId) {
 
 
 
-
-    // 3) Legend 패널 요약 배지 시간도 함께 동기화 (선택)
-    const legendSummary = document.querySelector('#legend .ctrl-summary-badge');
-    if (legendSummary) {
-        legendSummary.textContent = getLegendPanelSummary();
-    }
-
-    // 4) 하단 중앙 타임라인 시간 배지 갱신
     updateBottomTimelineUI();
 }
 
@@ -568,8 +590,6 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
     const el = document.getElementById(containerId);
     if (!el) return;
-
-
 
     const navButtons = getNavButtonsConfig();
     const activeTimeText = getActiveTimeDisplayText();
@@ -650,7 +670,7 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
     el.querySelector('.nav-tz-toggle')?.addEventListener('click', () => {
         navTimeZoneMode = navTimeZoneMode === 'utc' ? 'local' : 'utc';
-        renderDataControlPanel(handlers, containerId);
+        updateActiveTimeUI(containerId);
     });
 
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
