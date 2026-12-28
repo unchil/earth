@@ -613,11 +613,8 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
 
-            if( (state.currentTime === 'current' && btn.ariaLabel === 'Current')
-                || state.currentFlow === 'prog_baa')
-            {
-                return;
-            }
+            if( state.currentTime === 'current' && btn.ariaLabel === 'Current') return;
+
 
             const navId = btn.getAttribute('data-nav-id');
             const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
