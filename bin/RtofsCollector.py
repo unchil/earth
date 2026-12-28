@@ -11,7 +11,7 @@ import urllib.request
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DOWNLOAD_BASE_DIR = os.path.normpath(os.path.join(BASE_DIR, "..", "data", "download"))
-DEFAULT_FILE_TYPES = ["ice", "prog", "diag"]
+DEFAULT_FILE_TYPES = ["prog", "diag"]
 ALLOWED_FILE_TYPES = ["diag", "ice", "prog"]
 DEFAULT_DOWNLOAD_DIRS = {
     ftype: os.path.join(DEFAULT_DOWNLOAD_BASE_DIR, ftype)

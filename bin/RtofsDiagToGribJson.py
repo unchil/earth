@@ -529,7 +529,14 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
             grib2json = excluded.grib2json"""
 
+        cursor.executemany(stmt_batch, batch_data)
+    except Exception as e:
+        conn.rollback()
+        print(f"Earth_Tbl Insert 중 오류 발생: {e}")
+        return False
 
+
+    try:
         stmt_current_del = """
                            DELETE FROM Earth_Current_Tbl
                            WHERE mode = :mode
@@ -540,24 +547,28 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
             "mode": MODE,
             "type_prefix": f"{MODE}%",
         }
+        cursor.execute(stmt_current_del, stmt_current_del_params)
+    except Exception as e:
+        conn.rollback()
+        print(f"Earth_Current_Tbl Delete 중 오류 발생: {e}")
+        return False
 
+    try:
         stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
                            VALUES (?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
             grib2json = excluded.grib2json"""
 
-        cursor.executemany(stmt_batch, batch_data)
-        cursor.execute(stmt_current_del, stmt_current_del_params)
         cursor.executemany(stmt_current, current_data)
-
-        conn.commit()
-        print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
-        return True
-
     except Exception as e:
         conn.rollback()
-        print(f"데이터 Insert 중 오류 발생: {e}")
+        print(f"Earth_Current_Tbl Insert 중 오류 발생: {e}")
         return False
+
+
+    conn.commit()
+    print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
+    return True
 
 
 
