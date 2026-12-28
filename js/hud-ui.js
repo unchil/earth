@@ -465,7 +465,7 @@ function getNavButtonsConfig() {
             icon: '⟳',
             ariaLabel: 'Current',
             offsetHours: 0,
-            tooltip: state.refTime ? `current → ${state.refTime}` : 'current'
+            tooltip: 'current'
         }];
     }
 
@@ -612,6 +612,13 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
+
+            if( (state.currentTime === 'current' && btn.ariaLabel === 'Current')
+                || state.currentFlow === 'prog_baa')
+            {
+                return;
+            }
+
             const navId = btn.getAttribute('data-nav-id');
             const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
 
@@ -620,8 +627,6 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
             syncTimelineStepFromNav(navId, offsetHours);
 
             handleNavRequest(onSelectNav, navId, offsetHours);
-
-
 
         });
     });
