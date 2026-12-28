@@ -403,55 +403,9 @@ body {
     color: #f8fafc;
 }
 
-.nav-btn[data-tooltip]::after {
-    content: attr(data-tooltip);
-    position: absolute;
-    bottom: calc(100% + 8px);
-    left: 50%;
-    transform: translateX(-50%) translateY(4px);
-    width: max-content;
-    max-width: 240px;
-    padding: 4px 8px;
-    border-radius: 5px;
-    background: rgba(15, 23, 42, 0.96);
-    border: 1px solid rgba(148, 163, 184, 0.35);
-    color: #f1f5f9;
-    font-size: 11px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    line-height: 1.35;
-    white-space: normal;
-    text-align: center;
-    pointer-events: none;
-    opacity: 0;
-    transition: opacity 0.15s ease, transform 0.15s ease;
-    z-index: 1000;
-}
-.nav-btn[data-tooltip]:hover::after,
-.nav-btn[data-tooltip]:focus-visible::after {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-}
 
-.nav-btn-group .nav-btn:first-child[data-tooltip]::after {
-    left: 0;
-    transform: translateY(4px);
-    text-align: left;
-}
-.nav-btn-group .nav-btn:first-child[data-tooltip]:hover::after,
-.nav-btn-group .nav-btn:first-child[data-tooltip]:focus-visible::after {
-    transform: translateY(0);
-}
 
-.nav-btn-group .nav-btn:last-child[data-tooltip]::after {
-    left: auto;
-    right: 0;
-    transform: translateY(4px);
-    text-align: right;
-}
-.nav-btn-group .nav-btn:last-child[data-tooltip]:hover::after,
-.nav-btn-group .nav-btn:last-child[data-tooltip]:focus-visible::after {
-    transform: translateY(0);
-}
+
 
 .ctrl-label-row {
     display: flex;
@@ -506,29 +460,6 @@ body {
 }
 .status-note:empty {
     display: none;
-}
-
-.particle-btn-group .particle-btn {
-    font-size: 11px;
-    padding: 4px 2px;
-    white-space: nowrap;
-}
-.particle-btn-group .particle-btn:first-child[data-tooltip]::after {
-    left: 0;
-    transform: translateX(0) translateY(4px);
-}
-.particle-btn-group .particle-btn:first-child[data-tooltip]:hover::after,
-.particle-btn-group .particle-btn:first-child[data-tooltip]:focus-visible::after {
-    transform: translateX(0) translateY(0);
-}
-.particle-btn-group .particle-btn:last-child[data-tooltip]::after {
-    left: auto;
-    right: 0;
-    transform: translateX(0) translateY(4px);
-}
-.particle-btn-group .particle-btn:last-child[data-tooltip]:hover::after,
-.particle-btn-group .particle-btn:last-child[data-tooltip]:focus-visible::after {
-    transform: translateX(0) translateY(0);
 }
 
 
@@ -664,3 +595,72 @@ body {
 }
 
 
+
+
+
+/* ==========================================================================
+   Tooltip (공통)
+   ========================================================================== */
+[data-tooltip] {
+    position: relative;
+}
+
+[data-tooltip]::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%) translateY(4px);
+    width: max-content;
+    max-width: 240px;
+    padding: 6px 10px;
+    border-radius: 5px;
+    background: rgba(15, 23, 42, 0.96);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    color: #f1f5f9;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+    font-size: 11px;
+    line-height: 1.35;
+    white-space: nowrap;
+    text-align: center;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+    z-index: 1100;
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+
+.bottom-timeline-hud[data-tooltip]{
+    position: relative;
+}
+
+
+/* 버튼 그룹 내 첫 번째 / 마지막 버튼 툴팁 좌우 정렬 */
+:is(.nav-btn-group .nav-btn, .particle-btn-group .particle-btn):first-child[data-tooltip]::after {
+    left: 0;
+    transform: translateY(4px);
+    text-align: left;
+}
+:is(.nav-btn-group .nav-btn, .particle-btn-group .particle-btn):last-child[data-tooltip]::after {
+    left: auto;
+    right: 0;
+    transform: translateY(4px);
+    text-align: right;
+}
+:is(.nav-btn-group .nav-btn, .particle-btn-group .particle-btn):is(:first-child, :last-child)[data-tooltip]:hover::after,
+:is(.nav-btn-group .nav-btn, .particle-btn-group .particle-btn):is(:first-child, :last-child)[data-tooltip]:focus-visible::after {
+    transform: translateY(0);
+}
+
+/* .nav-btn 전용 오버라이드 (필요한 경우에만 유지) */
+.nav-btn[data-tooltip]::after {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    white-space: normal;
+}

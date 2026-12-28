@@ -651,7 +651,17 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
 
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
-    el.querySelector('#scalar-select')?.addEventListener('change', (e) => onSelectOverlay(e.target.value));
+
+    el.querySelector('#scalar-select')?.addEventListener('change', (e) => {
+        const nextOverlay = e.target.value;
+        if (nextOverlay === 'prog_baa') {
+            stopTimelinePlayback();
+        }
+
+        onSelectOverlay(e.target.value)
+        // onSelectOverlay 내부에서 state.overlayType을 갱신한 직후 UI 반영
+        updateBottomTimelineUI();
+    });
 }
 
 /**
@@ -1226,6 +1236,8 @@ async function handleNavRequest(onSelectNav, navId, offsetHours, rollbackOnFail 
  * 지정된 스텝 차이만큼 step-forward / step-back 연동 실행
  */
 async function moveTimelineToStep(nextStep) {
+
+    if (isTimelineDisabled()) return; // 비활성화 시 무시
     const clamped = clampTimelineStep(nextStep);
     const delta = clamped - timelineState.step;
     if (delta === 0) return;
@@ -1252,6 +1264,11 @@ async function moveTimelineToStep(nextStep) {
  */
 function toggleTimelinePlayback() {
 
+    if (isTimelineDisabled()) {
+        stopTimelinePlayback();
+        return;
+    }
+
     setAutoRotate(timelineState.isPlaying);
 
     if (timelineState.isPlaying ) {
@@ -1276,6 +1293,16 @@ function toggleTimelinePlayback() {
     }, timelineState.playIntervalMs);
 }
 
+
+/**
+ * 현재 상태에서 하단 타임라인을 비활성화해야 하는지 여부
+ */
+function isTimelineDisabled() {
+    return state.overlayType === 'prog_baa';
+}
+
+
+
 /**
  * 하단 타임라인 DOM 상태만 빠르게 갱신
  */
@@ -1283,37 +1310,68 @@ function updateBottomTimelineUI() {
     const container = document.getElementById('bottom-timeline-hud');
     if (!container) return;
 
+    const disabled = isTimelineDisabled();
     const playBtn = container.querySelector('#btn-timeline-play');
     const slider = container.querySelector('#timeline-step-slider');
     const stepBadge = container.querySelector('#timeline-step-badge');
     const timeBadge = container.querySelector('#timeline-time-badge');
 
+    // 컨테이너 전체 비활성화 스타일 및 클릭 차단
+    container.style.opacity = disabled ? '0.45' : '1';
+    //container.style.pointerEvents = disabled ? 'none' : 'auto';
+    container.style.pointerEvents =  'auto';
+    container.style.filter = disabled ? 'grayscale(0.6)' : 'none';
+    container.setAttribute('aria-disabled', String(disabled));
+    const tooltipText = disabled
+        ? 'Coral BAA (7-Day Max)는 고정 시점 데이터라 타임라인이 비활성화됩니다.'
+        : '';
+
+    if (tooltipText) {
+        container.setAttribute('data-tooltip', tooltipText);
+    } else {
+        container.removeAttribute('data-tooltip');
+    }
+
     if (playBtn) {
+        playBtn.disabled = disabled;
         playBtn.setAttribute('aria-pressed', String(timelineState.isPlaying));
         playBtn.setAttribute('aria-label', timelineState.isPlaying ? 'Pause' : 'Play');
         playBtn.style.borderColor = timelineState.isPlaying ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.22)';
         playBtn.style.background = timelineState.isPlaying ? 'rgba(14, 165, 233, 0.28)' : 'rgba(15, 23, 42, 0.78)';
+        playBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
         playBtn.innerHTML = `<span aria-hidden="true">${timelineState.isPlaying ? '⏸' : '▶'}</span>`;
     }
 
     if (slider) {
         slider.value = String(timelineState.step);
-        slider.disabled = timelineState.isLoading;
+        slider.disabled = disabled || timelineState.isLoading;
+        slider.style.cursor = disabled ? 'not-allowed' : 'pointer';
     }
 
     if (stepBadge) {
-        const sign = timelineState.step > 0 ? '+' : '';
-        stepBadge.textContent = `${sign}${timelineState.step} step`;
+        if (disabled) {
+            stepBadge.textContent = 'BAA fixed · 7d max';
+        } else {
+            const sign = timelineState.step > 0 ? '+' : '';
+            stepBadge.textContent = `${sign}${timelineState.step} step`;
+        }
     }
 
     if (timeBadge) {
-        const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
-        const stepHours = getStepHoursForCurrentFlow();
-        const anchor = state.refTime || getNavAnchorTime();
-        const targetTime = timelineState.step === 0
-            ? (state.refTime || anchor)
-            : shiftTimeString(anchor, timelineState.step * stepHours);
-        timeBadge.textContent = tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode);
+        if (disabled) {
+            const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
+            const targetTime = (state.refTime || anchor);
+            tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode)
+            timeBadge.textContent =  tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode) ;
+        } else {
+            const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
+            const stepHours = getStepHoursForCurrentFlow();
+            const anchor = state.refTime || getNavAnchorTime();
+            const targetTime = timelineState.step === 0
+                ? (state.refTime || anchor)
+                : shiftTimeString(anchor, timelineState.step * stepHours);
+            timeBadge.textContent = tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode);
+        }
     }
 }
 
