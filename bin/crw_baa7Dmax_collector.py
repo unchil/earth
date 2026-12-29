@@ -17,6 +17,8 @@ import shapely
 from shapely.geometry import MultiPolygon, Polygon, box
 import xarray as xr
 
+import gzip
+
 # SSL 인증서 검증 비활성화 설정
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -461,10 +463,11 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
 
     try:
         stmt_batch = """
-                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                     VALUES (?, ?, ?, ?, ?, ?)
+                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
                          ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                         grib2json = excluded.grib2json \
+                         grib2json = excluded.grib2json,
+                         gzip = excluded.gzip \
                      """
 
         stmt_current_del = """
@@ -479,10 +482,11 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
         }
 
         stmt_current = """
-                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                       VALUES (?, ?, ?, ?, ?, ?)
+                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
                            ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                           grib2json = excluded.grib2json \
+                           grib2json = excluded.grib2json,
+                           gzip = excluded.gzip \
                        """
 
         cursor.executemany(stmt_batch, batch_data)
@@ -575,6 +579,9 @@ def decode_and_insert_baa(
                 rebuild_mask=rebuild_mask,
             )
             payload_json = json.dumps(payload)
+            payload_gz = sqlite3.Binary(
+                gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+            )
             record = (
                 valid_time,
                 MODE,
@@ -582,6 +589,7 @@ def decode_and_insert_baa(
                 SURFACE,
                 LEVEL,
                 payload_json,
+                payload_gz,
             )
 
             if payload:
