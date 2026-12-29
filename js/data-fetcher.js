@@ -34,15 +34,18 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
     if (cached) {
         const remainMs = Math.max(0, cached.expiresAt - Date.now());
         const remainMin = Math.ceil(remainMs / 60000);
+
+        // 캐시 사용 시 프로그레스 바를 숨김
         setProgress(token, {
-            active: true,
-            phase: 'downloading',
+            active: false,
+            phase: 'idle',
             label,
             percent: rangeEnd,
-            loadedBytes: cached.byteLength,
-            totalBytes: cached.byteLength,
-            detail: `캐시 사용 (만료까지 약 ${remainMin}분)`
+            loadedBytes: 0,
+            totalBytes: 0,
+            detail: ''
         });
+
         return cached.data;
     }
 
@@ -174,7 +177,15 @@ export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFl
     const url = getEffectiveFlowUrl(flowType);
     const label = `${FLOW_PRESETS[flowType]?.label || flowType} Flow`;
     try {
-        setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
+
+        const isCached = Boolean(getCachedUrlEntry(url));
+
+        // 캐시가 없을 때만 '연결 중' 프로그레스 표시
+        if (!isCached) {
+            setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
+        }
+
+
         const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
         if (!gribJson || token !== state.sessionToken) return;
 
@@ -206,14 +217,30 @@ export async function fetchScalarData(overlayType, token, range = [0, 100], onEm
     const url = getEffectiveScalarUrl(overlayType);
     const label = `${SCALAR_PRESETS[overlayType]?.label || overlayType} Scalar`;
     try {
-        setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '스칼라 연결 중' });
+
+        const isCached = Boolean(getCachedUrlEntry(url));
+
+        // 캐시가 없을 때만 '스칼라 연결 중' 프로그레스 표시
+        if (!isCached) {
+            setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '스칼라 연결 중' });
+        }
+
         const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
         if (!gribJson || token !== state.sessionToken) return;
 
         const extractedRef = extractRefTimeFromJson(gribJson);
         if (extractedRef && state.currentTime === 'current') state.refTime = extractedRef;
 
-        setProgress(token, { active: true, phase: 'building', label, percent: Math.min(95, range[1] + 10), detail: '스칼라 텍스처 생성 중' });
+        if (!isCached) {
+            setProgress(token, {
+                active: true,
+                phase: 'building',
+                label,
+                percent: Math.min(95, range[1] + 10),
+                detail: '스칼라 텍스처 생성 중'
+            });
+        }
+
         state.scalarTextureData = buildScalarTexturePayload(gribJson, overlayType);
     } catch (err) {
         if (token !== state.sessionToken) return;
