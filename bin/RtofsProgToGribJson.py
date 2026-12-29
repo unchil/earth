@@ -17,6 +17,8 @@ import json
 import gc
 from shapely.geometry import Point, Polygon, MultiPolygon, box
 
+import gzip
+
 MODE = "prog"
 # 가중치 파일 기본 경로 (.nc 형식)
 DEFAULT_WEIGHTS_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_weights.nc"
@@ -423,7 +425,11 @@ def process_rtofs_file(
 
                 if payload:
                     if conn:
-                        record = (time_str, MODE, output_type, "surface", "level", json.dumps(payload))
+                        payload_json = json.dumps(payload)
+                        payload_gz = sqlite3.Binary(
+                            gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+                        )
+                        record = (time_str, MODE, output_type, "surface", "level", payload_json, payload_gz)
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)
@@ -524,10 +530,12 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
     cursor = conn.cursor()
 
     try:
-        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                         VALUES (?, ?, ?, ?, ?, ?)
+        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)
                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                            grib2json = excluded.grib2json,
+                            gzip = excluded.gzip \
+                     """
 
         stmt_current_del = """
                            DELETE FROM Earth_Current_Tbl
@@ -540,10 +548,12 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
             "type": f"{MODE}_baa",
         }
 
-        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                           VALUES (?, ?, ?, ?, ?, ?)
+        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                                grib2json = excluded.grib2json,
+                                gzip = excluded.gzip \
+                       """
 
         cursor.executemany(stmt_batch, batch_data)
         cursor.execute(stmt_current_del, stmt_current_del_params)

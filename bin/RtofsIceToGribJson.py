@@ -14,6 +14,7 @@ import pandas as pd
 from scipy.spatial import cKDTree
 import xarray as xr
 
+import gzip
 
 MODE = "ice"
 DEFAULT_DOWNLOAD_DIR = f"/Library/WebServer/Documents/data/download/{MODE}"
@@ -412,10 +413,12 @@ def insert_payload(conn: sqlite3.Connection)  -> bool:
     cursor = conn.cursor()
 
     try:
-        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                         VALUES (?, ?, ?, ?, ?, ?)
+        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)
                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                            grib2json = excluded.grib2json,
+                            gzip = excluded.gzip \
+                    """
 
 
         stmt_current_del = """
@@ -429,10 +432,12 @@ def insert_payload(conn: sqlite3.Connection)  -> bool:
             "type_prefix": f"{MODE}%",
         }
 
-        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                           VALUES (?, ?, ?, ?, ?, ?)
+        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                            grib2json = excluded.grib2json,
+                            gzip = excluded.gzip \
+                        """
 
         cursor.executemany(stmt_batch, batch_data)
         cursor.execute(stmt_current_del, stmt_current_del_params)
@@ -571,7 +576,14 @@ def process_ice_file(
 
                 if payload:
                     if conn:
-                        record = (time_str, MODE, output_type, "surface", "level", json.dumps(payload))
+
+                        payload_json = json.dumps(payload)
+                        payload_gz = sqlite3.Binary(
+                            gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+                        )
+
+
+                        record = (time_str, MODE, output_type, "surface", "level", payload_json, payload_gz)
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)

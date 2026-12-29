@@ -17,6 +17,7 @@ import json
 import gc
 from shapely.geometry import Point, Polygon, MultiPolygon, box
 
+import gzip
 
 # 가중치 파일 기본 경로 (.nc 형식)
 MODE = "diag"
@@ -421,7 +422,11 @@ def process_rtofs_file(
 
                 if payload:
                     if conn:
-                        record = (time_str, MODE, output_type, "surface", "level", json.dumps(payload))
+                        payload_json = json.dumps(payload)
+                        payload_gz = sqlite3.Binary(
+                            gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+                        )
+                        record = (time_str, MODE, output_type, "surface", "level", payload_json, payload_gz)
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)
@@ -524,10 +529,12 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
     cursor = conn.cursor()
 
     try:
-        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                         VALUES (?, ?, ?, ?, ?, ?)
+        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                         VALUES (?, ?, ?, ?, ?, ?, ?)
                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                            grib2json = excluded.grib2json,
+                            gzip = excluded.gzip \
+                    """
 
         cursor.executemany(stmt_batch, batch_data)
     except Exception as e:
@@ -554,10 +561,12 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
         return False
 
     try:
-        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                           VALUES (?, ?, ?, ?, ?, ?)
+        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                           VALUES (?, ?, ?, ?, ?, ?, ?)
                                ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json"""
+                            grib2json = excluded.grib2json,
+                            gzip = excluded.gzip \
+                        """
 
         cursor.executemany(stmt_current, current_data)
     except Exception as e:

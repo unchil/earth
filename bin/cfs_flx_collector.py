@@ -17,6 +17,8 @@ import pandas as pd
 import xarray as xr
 import xesmf as xe
 
+import gzip
+
 import warnings
 #warnings.filterwarnings("ignore", category=UserWarning)
 #warnings.filterwarnings("ignore", message=".*특정 문구.*", category=UserWarning)
@@ -332,10 +334,11 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
 
     try:
         stmt_batch = """
-                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                     VALUES (?, ?, ?, ?, ?, ?)
+                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
                          ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                         grib2json = excluded.grib2json \
+                         grib2json = excluded.grib2json,
+                         gzip = excluded.gzip \
                      """
 
         stmt_current_del = """
@@ -350,10 +353,11 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
         }
 
         stmt_current = """
-                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                       VALUES (?, ?, ?, ?, ?, ?)
+                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
                            ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                           grib2json = excluded.grib2json \
+                           grib2json = excluded.grib2json,
+                           gzip = excluded.gzip \
                        """
 
         cursor.executemany(stmt_batch, batch_data)
@@ -477,6 +481,9 @@ def decode_cfs_flux(use_db: str) -> None:
 
                     if payload and conn:
                         payload_json = json.dumps(payload)
+                        payload_gz = sqlite3.Binary(
+                            gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+                        )
                         record = (
                             valid_time,
                             MODE,
@@ -484,6 +491,7 @@ def decode_cfs_flux(use_db: str) -> None:
                             "surface",
                             "level",
                             payload_json,
+                            payload_gz,
                         )
 
                         batch_data.append(record)

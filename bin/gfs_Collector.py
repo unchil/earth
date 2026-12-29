@@ -14,6 +14,8 @@ import xarray as xr
 import pandas as pd
 import numpy as np
 
+import gzip
+
 # SSL 인증서 검증 비활성화 설정 추가
 ssl._create_default_https_context = ssl._create_unverified_context
 
@@ -304,24 +306,32 @@ def main():
 
                             if payload:
                                 payload_json = json.dumps(payload)
+                                payload_gz = sqlite3.Binary(
+                                    gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
+                                )
+
                                 level_str = f"{int(level)}hPa"
-                                record = (valid_time, mode, output_type, surface, level_str, payload_json)
+                                record = (valid_time, mode, output_type, surface, level_str, payload_json, payload_gz)
 
                                 batch_data.append(record)
                                 if offset_hours == 0:
                                     current_data.append(record)
 
                 try:
-                    query_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                                     VALUES (?, ?, ?, ?, ?, ?)
+                    query_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                                     VALUES (?, ?, ?, ?, ?, ?, ?)
                                          ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                        grib2json = excluded.grib2json"""
+                                        grib2json = excluded.grib2json,
+                                        gzip = excluded.gzip \
+                                  """
                     cursor.executemany(query_batch, batch_data)
 
-                    query_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json)
-                                       VALUES (?, ?, ?, ?, ?, ?)
+                    query_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                                       VALUES (?, ?, ?, ?, ?, ?, ?)
                                            ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-                        grib2json = excluded.grib2json"""
+                                            grib2json = excluded.grib2json,
+                                            gzip = excluded.gzip \
+                                    """
                     cursor.executemany(query_current, current_data)
 
                     conn.commit()
