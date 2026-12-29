@@ -53,24 +53,23 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
 
             const totalBytes = Number(res.headers.get('content-length')) || 0;
+            const contentType = (res.headers.get('content-type') || '').toLowerCase();
+
+            const isOctetStream = contentType.includes('application/octet-stream');
+            const CustomCompression = 'gzip';
+
+
             if (!res.body) {
                 const gribJson = await res.json();
                 setCachedUrlEntry(url, gribJson, totalBytes);
                 return { data: gribJson, byteLength: totalBytes };
             }
 
-            const reader = res.body.getReader();
-            const chunks = [];
             let loadedBytes = 0;
             let unknownChunkCount = 0;
 
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                chunks.push(value);
-                loadedBytes += value.byteLength;
-
+            const reportProgress = (chunkByteLength) => {
+                loadedBytes += chunkByteLength;
                 if (token === state.sessionToken) {
                     const ratio = totalBytes > 0
                         ? Math.min(1, loadedBytes / totalBytes)
@@ -83,20 +82,69 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
                         percent: rangeStart + (rangeEnd - rangeStart) * ratio,
                         loadedBytes,
                         totalBytes,
-                        detail: '데이터 다운로드 중'
+                        detail: CustomCompression
+                            ? `압축 데이터 수신 중 (${CustomCompression})`
+                            : '데이터 다운로드 중'
                     });
+                }
+            };
+
+            let streamToRead = res.body;
+
+            if (isOctetStream) {
+
+                // 압축 바이트 기준 진행률을 먼저 집계한 뒤 DecompressionStream으로 전달
+                const progressStream = new ReadableStream({
+                    async start(controller) {
+                        const rawReader = res.body.getReader();
+                        try {
+                            while (true) {
+                                const { done, value } = await rawReader.read();
+                                if (done) break;
+                                reportProgress(value.byteLength);
+                                controller.enqueue(value);
+                            }
+                            controller.close();
+                        } catch (err) {
+                            controller.error(err);
+                        }
+                    }
+                });
+
+                const ds = new DecompressionStream(CustomCompression);
+                streamToRead = progressStream.pipeThrough(ds);
+            }
+
+            const reader = streamToRead.getReader();
+            const chunks = [];
+            let decodedByteLength = 0;
+
+            while (true) {
+                const { done, value } = await reader.read();
+                if (done) break;
+
+                chunks.push(value);
+                decodedByteLength += value.byteLength;
+
+                if (!isOctetStream) {
+                    reportProgress(value.byteLength);
                 }
             }
 
-            const merged = new Uint8Array(loadedBytes);
+            const merged = new Uint8Array(decodedByteLength);
             let offset = 0;
             for (const chunk of chunks) {
                 merged.set(chunk, offset);
                 offset += chunk.byteLength;
             }
+
             const gribJson = JSON.parse(new TextDecoder().decode(merged));
-            setCachedUrlEntry(url, gribJson, loadedBytes);
-            return { data: gribJson, byteLength: loadedBytes };
+            const cacheByteLength = isOctetStream ? (loadedBytes || decodedByteLength) : loadedBytes;
+            setCachedUrlEntry(url, gribJson, cacheByteLength);
+            return { data: gribJson, byteLength: cacheByteLength };
+
+
+
         })();
 
         inFlightUrlRequests.set(url, pending);
@@ -118,6 +166,9 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
     const result = await pending;
     return result?.data ?? null;
 }
+
+
+
 
 export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFlow = null) {
     const url = getEffectiveFlowUrl(flowType);
