@@ -22,8 +22,10 @@ let presetStatusTimerId = null;
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
-const TIMELINE_MIN_STEP = -24;
-const TIMELINE_MAX_STEP = 24;
+const DEFAULT_TIMELINE_MIN_STEP = -40;
+const DEFAULT_TIMELINE_MAX_STEP = 40;
+const FLUX_TIMELINE_MIN_STEP = -20;
+const FLUX_TIMELINE_MAX_STEP = 20;
 
 const timelineState = {
     step: 0,              // 현재 슬라이더 스텝 (-8 ~ +24, 중앙: 0)
@@ -60,6 +62,19 @@ const INITIAL_FLOW_PRESETS = Object.fromEntries(
     ])
 );
 
+
+function getTimelineBounds(flowType = state.flowType) {
+    if (flowType === 'flux') {
+        return {
+            min: FLUX_TIMELINE_MIN_STEP,
+            max: FLUX_TIMELINE_MAX_STEP
+        };
+    }
+    return {
+        min: DEFAULT_TIMELINE_MIN_STEP,
+        max: DEFAULT_TIMELINE_MAX_STEP
+    };
+}
 
 /**
  * 프리셋 관련 상태 메시지를 표시하고 지정된 초(seconds) 뒤에 제거
@@ -1138,7 +1153,8 @@ function getStepHoursForCurrentFlow() {
 }
 
 function clampTimelineStep(step) {
-    return Math.max(TIMELINE_MIN_STEP, Math.min(TIMELINE_MAX_STEP, step));
+    const { min, max } = getTimelineBounds();
+    return Math.max(min, Math.min(max, step));
 }
 
 /**
@@ -1162,9 +1178,10 @@ function syncTimelineStepFromNav(navId, offsetHours) {
  * 자동 재생 정지
  */
 export function stopTimelinePlayback() {
+    const { max } = getTimelineBounds();
 
-    if( timelineState.step >= TIMELINE_MAX_STEP ){
-        state.statusMessage = `최대 시점(+${TIMELINE_MAX_STEP} 스텝)에 도달했습니다.`;
+    if (timelineState.step >= max) {
+        state.statusMessage = `최대 시점(+${max} 스텝)에 도달했습니다.`;
         renderStatusNotice();
     }
 
@@ -1253,10 +1270,13 @@ async function moveTimelineToStep(nextStep) {
     const ok = await handleNavRequest(timelineState.lastOnSelectNav, navId, offsetHours, true);
     if (!ok) return;
 
+
     // 끝에 도달하면 자동 재생 종료
-    if (timelineState.isPlaying && timelineState.step >= TIMELINE_MAX_STEP) {
+    const { max } = getTimelineBounds();
+    if (timelineState.isPlaying && timelineState.step >= max) {
         stopTimelinePlayback();
     }
+
 }
 
 /**
@@ -1279,18 +1299,21 @@ function toggleTimelinePlayback() {
     timelineState.isPlaying = true;
     updateBottomTimelineUI();
 
+
     timelineState.timerId = setInterval(() => {
         if (timelineState.isLoading) return;
         if (state.progress?.phase === 'error') {
             stopTimelinePlayback();
             return;
         }
-        if (timelineState.step >= TIMELINE_MAX_STEP) {
+        const { max } = getTimelineBounds();
+        if (timelineState.step >= max) {
             stopTimelinePlayback();
             return;
         }
         moveTimelineToStep(timelineState.step + 1);
     }, timelineState.playIntervalMs);
+
 }
 
 
@@ -1342,7 +1365,14 @@ function updateBottomTimelineUI() {
         playBtn.innerHTML = `<span aria-hidden="true">${timelineState.isPlaying ? '⏸' : '▶'}</span>`;
     }
 
+
     if (slider) {
+        const { min, max } = getTimelineBounds();
+        slider.min = String(min);
+        slider.max = String(max);
+        slider.setAttribute('aria-label', `Timeline step slider (${min} to ${max})`);
+
+        timelineState.step = clampTimelineStep(timelineState.step);
         slider.value = String(timelineState.step);
         slider.disabled = disabled || timelineState.isLoading;
         slider.style.cursor = disabled ? 'not-allowed' : 'pointer';
@@ -1379,6 +1409,9 @@ function updateBottomTimelineUI() {
  * 화면 하단 중앙 플레이 버튼 + 슬라이드바 (-16 ~ +16, 초기 중앙 0) 렌더링
  */
 export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
+
+    const { min, max } = getTimelineBounds();
+
     if (typeof onSelectNav === 'function') {
         timelineState.lastOnSelectNav = onSelectNav;
     }
@@ -1440,11 +1473,11 @@ export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
                 <input
                     id="timeline-step-slider"
                     type="range"
-                    min="${TIMELINE_MIN_STEP}"
-                    max="${TIMELINE_MAX_STEP}"
+                    min="${min}"
+                    max="${max}"
                     step="1"
                     value="${timelineState.step}"
-                    aria-label="Timeline step slider (${TIMELINE_MIN_STEP} to ${TIMELINE_MAX_STEP})"
+                    aria-label="Timeline step slider (${min} to ${max})"
                     style="width:100%; cursor:pointer; accent-color:#38bdf8;"
                 />
             </div>

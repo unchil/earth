@@ -121,7 +121,7 @@ def build_gfs_header(
 ################################################
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--maxH", type=int, default=72, help="Maximum forecast duration (default: 72)")
+    parser.add_argument("--maxH", type=int, default=120, help="Maximum forecast duration (default: 120)")
     parser.add_argument("--retry", type=int, default=3, help="Maximum number of retries (default: 3)")
     parser.add_argument("--useDb", type=str, default="Y", choices=["Y", "N"], help="Whether a database insert occurred (default: Y)")
     parser.add_argument("--type", type=str, default="all", choices=["all", "download", "decoding"], help="Processing Option (default: all)")
@@ -165,6 +165,7 @@ def main():
         print("=== 다운로드 시작 ===")
 
         dir_path = f"/{latest_dir}/{latest_cycle}/atmos"
+
 
         params_dict = {f"var_{v}": "on" for v in VARIABLES}
         params_dict.update({f"lev_{l}": "on" for l in LEVELS})

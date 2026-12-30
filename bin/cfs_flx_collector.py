@@ -520,7 +520,7 @@ def decode_cfs_flux(use_db: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="NCEP CFS Flux GRIB2 Collector")
-    parser.add_argument("--maxH", type=int, default=72, help="최대 예측 선행 시간(hours, 기본값: 72)")
+    parser.add_argument("--maxH", type=int, default=120, help="최대 예측 선행 시간(hours, 기본값: 120)")
     parser.add_argument("--stepH", type=int, default=6, help="예측 시간 간격(hours, 기본값: 6)")
     parser.add_argument("--retry", type=int, default=3, help="이전 날짜 폴백 최대 재시도 횟수(기본값: 3)")
     parser.add_argument("--member", type=str, default="01", help="앙상블 멤버(기본값: 01)")
