@@ -13,20 +13,19 @@ from typing import Dict, List, Optional, Tuple
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+from scipy.ndimage import distance_transform_edt, gaussian_filter
 import shapely
-from shapely.geometry import MultiPolygon, Point, Polygon, box
+from shapely.geometry import box
 import xarray as xr
 import xesmf as xe
 
 MODE = "diag"
-# 가중치/마스크 기본 경로 (실제 저장 시 _{grade} 접미사가 붙어 분리됨)
 DEFAULT_WEIGHTS_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_weights.nc"
 DEFAULT_MASK_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_ocean_mask.npy"
-DEFAULT_TOPO_PATH = "/Users/unchil/AndroidStudioProjects/earth/data/earth_geojson/ne_50m_land.geojson"
+DEFAULT_OCEAN_PATH = "/Users/unchil/AndroidStudioProjects/earth/data/earth_geojson/ne_50m_ocean.geojson"
 DEFAULT_DOWNLOAD_DIR = f"/Library/WebServer/Documents/data/download/{MODE}"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
-POLYGON_LAYER = "land"
 
 GRADE_VALUES = {
     "A": 0.0625,
@@ -36,8 +35,17 @@ GRADE_VALUES = {
     "E": 1.0,
 }
 
+DEFAULT_SCALAR_SMOOTH_SIGMA = 0.8  # 0이면 비활성화 (계단 완화용)
+
 DEFAULT_CURRENTS_GRADE = "D"
-DEFAULT_SCALAR_GRADE = "B"
+# 용량 절감을 위해 기본값을 D(0.50°)로 설정
+DEFAULT_SCALAR_GRADE = "D"
+# 해안선 계단 현상 방지용 육지 방향 확장(dilation) 셀 수
+DEFAULT_COASTAL_BUFFER_CELLS = 0
+# 변수별 소수점 반올림 자릿수
+DEFAULT_SCALAR_ROUND_DIGITS = 1
+DEFAULT_CURRENTS_ROUND_DIGITS = 2
+
 MASK_SOURCE_VAR = "ssh"
 CURRENTS_SOURCE_VARS = ("u_barotropic_velocity", "v_barotropic_velocity")
 
@@ -53,36 +61,35 @@ class GridContext:
     nx: int
     ny: int
     ocean_mask: np.ndarray
+    dilated_mask: np.ndarray
     regridder: xe.Regridder
 
-
-VERIFICATION_COORDINATES: List[Tuple[str, Point, bool]] = [
-    ("서울 (내륙)", Point(126.9780, 37.5665), True),
-    ("안양 (내륙)", Point(126.9568, 37.3943), True),
-    ("동해 (해상)", Point(131.0000, 36.5000), False),
-    ("고위도1 (대륙 내륙)", Point(96.65, 72.07), True),
-    ("고위도2 (대륙 내륙)", Point(96.26, 67.89), True),
-    ("고위도3 (북극 해양)", Point(6.54, 68.72), False),
-    ("고위도4 (북극 해양)", Point(6.25, 73.87), False),
-    ("남반구 (남아프리카 내륙)", Point(24.00, -30.00), True),
-    ("남반구 (남미 브라질 내륙)", Point(305.00, -10.00), True),
-    ("남반구 (호주 내륙)", Point(118.93, -26.36), True),
-    ("적도/남반구 (인도네시아 내륙)", Point(97.52, 4.37), True),
-    ("남반구 (남극 내륙)", Point(90.00, -87.00), True),
-    ("남반구 (남극 내륙)", Point(180.39, -87.00), True),
-    ("남반구 (남극 내륙)", Point(240.00, -87.00), True),
-    ("남반구 (남극 내륙)", Point(360.00, -87.00), True),
-    ("남반구 (남극 해빙)", Point(174.85, -81.00), False),
-]
 
 batch_data: List[Tuple] = []
 current_data: List[Tuple] = []
 
 
+def smooth_ocean_grid(grid: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
+    """육지(NaN)가 주변 바다 값에 섞이지 않도록 정규화 컨볼루션(Normalized Convolution)으로 스무딩합니다."""
+    if sigma <= 0:
+        return grid
+    valid = mask & np.isfinite(grid)
+    if not np.any(valid):
+        return grid
+
+    vals = np.where(valid, grid, 0.0)
+    weights = valid.astype(np.float64)
+
+    num = gaussian_filter(vals, sigma=sigma, mode="nearest")
+    den = gaussian_filter(weights, sigma=sigma, mode="nearest")
+
+    out = grid.copy()
+    usable = mask & (den > 1e-6)
+    out[usable] = num[usable] / den[usable]
+    return out
+
+
 def make_valid_safe(geom, grid_size: Optional[float] = None):
-    """Shapely 버전에 관계없이 안전하게 geometry를 보정합니다.
-    make_valid()는 grid_size 인자를 받지 않으므로 필요 시 set_precision()을 먼저 적용합니다.
-    """
     if grid_size is not None:
         geom = shapely.set_precision(geom, grid_size=grid_size)
     try:
@@ -112,79 +119,34 @@ def build_grid_spec(
     return step_deg, lons, lats, grid_lon, grid_lat, nx, ny
 
 
-def grade_artifact_paths(base_weights: str, base_mask: str, grade: str) -> Tuple[Path, Path]:
+def grade_artifact_paths(
+        base_weights: str,
+        base_mask: str,
+        grade: str,
+        method: str,
+) -> Tuple[Path, Path]:
     w_path = Path(base_weights)
     m_path = Path(base_mask)
     return (
-        w_path.with_name(f"{w_path.stem}_{grade}{w_path.suffix}"),
+        w_path.with_name(f"{w_path.stem}_{grade}_{method}{w_path.suffix}"),
         m_path.with_name(f"{m_path.stem}_{grade}{m_path.suffix}"),
     )
 
 
-def load_land_360(
-        topojson_path: str = DEFAULT_TOPO_PATH,
-        layer: str = POLYGON_LAYER,
-        fill_antarctica: bool = False,
-):
-    gdf = gpd.read_file(topojson_path)
+def load_ocean_360(ocean_geojson_path: str = DEFAULT_OCEAN_PATH):
+    gdf = gpd.read_file(ocean_geojson_path)
+    valid = make_valid_safe(gdf["geometry"])
 
-    def _fill_antarctica_south_pole(
-            land_360,
-            south_lat_cutoff: float = -82.0,
-            band_top_lat: float = -55.0,
-    ):
-        south_band = box(0.0, -90.0, 360.0, band_top_lat)
-        pole_cap = box(0.0, -90.0, 360.0, south_lat_cutoff)
+    shifted = shapely.transform(valid, lambda c: c + [360.0, 0.0])
+    world_360_domain = box(0.0, -90.0, 360.0, 90.0)
 
-        non_south = shapely.difference(land_360, south_band)
-        existing_south = shapely.intersection(land_360, south_band)
-
-        merged_south = shapely.union_all([existing_south, pole_cap], grid_size=1e-7)
-        merged_south = make_valid_safe(merged_south, grid_size=1e-7)
-
-        result = shapely.union_all([non_south, merged_south], grid_size=1e-7)
-        return make_valid_safe(result, grid_size=1e-7)
-
-    def _unwrap_ring(coords):
-        arr = np.asarray(coords, dtype=float).copy()
-        if len(arr) < 2:
-            return arr
-        dx = np.diff(arr[:, 0])
-        shifts = np.zeros(len(arr), dtype=float)
-        shifts[1:] = np.cumsum(np.where(dx < -180.0, 360.0, np.where(dx > 180.0, -360.0, 0.0)))
-        arr[:, 0] += shifts
-
-        if abs(arr[-1, 0] - arr[0, 0]) > 180.0:
-            return np.asarray(coords, dtype=float)
-        return arr
-
-    def _unwrap_geom(geom):
-        if geom is None or geom.is_empty:
-            return geom
-        if isinstance(geom, Polygon):
-            ext = _unwrap_ring(geom.exterior.coords)
-            holes = [_unwrap_ring(h.coords) for h in geom.interiors]
-            return Polygon(ext, holes)
-        elif isinstance(geom, MultiPolygon):
-            return MultiPolygon([_unwrap_geom(p) for p in geom.geoms])
-        return geom
-
-    unwrapped = gdf["geometry"].apply(_unwrap_geom)
-    valid_geoms = make_valid_safe(unwrapped)
-
-    west_box = box(-180.0, -90.0, 0.0, 90.0)
-    east_box = box(0.0, -90.0, 360.0, 90.0)
-
-    east_part = shapely.intersection(valid_geoms, east_box)
-    west_part = shapely.intersection(valid_geoms, west_box)
-    west_shifted = shapely.transform(west_part, lambda c: c + [360.0, 0.0])
-    all_parts = make_valid_safe([*east_part, *west_shifted])
-    land_360 = shapely.union_all(all_parts, grid_size=1e-7)
-
-    if fill_antarctica:
-        land_360 = _fill_antarctica_south_pole(land_360)
-
-    return land_360
+    parts = [
+        shapely.intersection(valid, world_360_domain),
+        shapely.intersection(shifted, world_360_domain),
+    ]
+    valid_parts = [p for p in make_valid_safe(parts) if p is not None and not shapely.is_empty(p)]
+    ocean_360 = shapely.union_all(valid_parts, grid_size=1e-7)
+    return make_valid_safe(ocean_360)
 
 
 def extract_forecast_hour(file_path: Path) -> Optional[int]:
@@ -194,15 +156,42 @@ def extract_forecast_hour(file_path: Path) -> Optional[int]:
     return int(match.group(1))
 
 
-def build_ocean_mask(land_360, grid_lon: np.ndarray, grid_lat: np.ndarray, grade: str) -> np.ndarray:
+def build_ocean_mask(ocean_360, grid_lon: np.ndarray, grid_lat: np.ndarray, grade: str) -> np.ndarray:
     ny, nx = grid_lon.shape
     step_deg = GRADE_VALUES[grade]
     print(f"[타겟 {step_deg}° 격자(grade={grade}, {ny}x{nx}) 해양 마스크 생성]")
-    shapely.prepare(land_360)
+    shapely.prepare(ocean_360)
     target_pts = shapely.points(grid_lon, grid_lat)
-    mask = ~shapely.covers(land_360, target_pts)
+    mask = shapely.covers(ocean_360, target_pts)
     print(f"[2D 해양 마스크 생성 완료] grade={grade}")
     return mask
+
+
+def build_dilated_mask(ocean_mask: np.ndarray, buffer_cells: int) -> np.ndarray:
+    """해양 경계로부터 육지 방향으로 buffer_cells 만큼 확장된 마스크를 반환합니다."""
+    if buffer_cells <= 0:
+        return ocean_mask.copy()
+    dist = distance_transform_edt(~ocean_mask)
+    return dist <= buffer_cells
+
+
+def fill_coastal_values(grid: np.ndarray, target_mask: np.ndarray) -> np.ndarray:
+    """target_mask 내부의 NaN을 가장 가까운 유효 바다 셀 값으로 채웁니다."""
+    valid_mask = np.isfinite(grid)
+    if not np.any(valid_mask):
+        return grid
+
+    fill_targets = target_mask & (~valid_mask)
+    if not np.any(fill_targets):
+        out = grid.copy()
+        out[~target_mask] = np.nan
+        return out
+
+    _, indices = distance_transform_edt(~valid_mask, return_indices=True)
+    out = grid.copy()
+    out[fill_targets] = grid[indices[0][fill_targets], indices[1][fill_targets]]
+    out[~target_mask] = np.nan
+    return out
 
 
 def save_weights(
@@ -222,14 +211,16 @@ def save_weights(
 
 def get_or_create_grid_context(
         grade: str,
-        land_360,
+        ocean_360,
         first_nc_file: Path,
         base_weights_path: str = DEFAULT_WEIGHTS_PATH,
         base_mask_path: str = DEFAULT_MASK_PATH,
         rebuild: str = "Y",
+        regrid_method: str = "nearest_s2d",
+        coastal_buffer_cells: int = DEFAULT_COASTAL_BUFFER_CELLS,
 ) -> GridContext:
     step_deg, lons, lats, grid_lon, grid_lat, nx, ny = build_grid_spec(grade)
-    weights_file, mask_file = grade_artifact_paths(base_weights_path, base_mask_path, grade)
+    weights_file, mask_file = grade_artifact_paths(base_weights_path, base_mask_path, grade, regrid_method)
     weights_file.parent.mkdir(parents=True, exist_ok=True)
     mask_file.parent.mkdir(parents=True, exist_ok=True)
 
@@ -238,13 +229,16 @@ def get_or_create_grid_context(
 
     print(
         f"[xESMF GridContext 준비] grade={grade} ({step_deg}°, {ny}x{nx}), "
+        f"method={regrid_method}, buffer={coastal_buffer_cells}cells, "
         f"reuse={reuse}, weights={weights_file.name}"
     )
 
     if reuse:
         ocean_mask = np.load(mask_file)
     else:
-        ocean_mask = build_ocean_mask(land_360, grid_lon, grid_lat, grade)
+        ocean_mask = build_ocean_mask(ocean_360, grid_lon, grid_lat, grade)
+
+    dilated_mask = build_dilated_mask(ocean_mask, coastal_buffer_cells)
 
     with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
         lon_2d = ds["Longitude"].compute().values % 360.0
@@ -277,7 +271,7 @@ def get_or_create_grid_context(
         regridder = xe.Regridder(
             ds_in_grid,
             ds_out_grid,
-            method="nearest_s2d",
+            method=regrid_method,
             periodic=True,
             weights=str(weights_file),
         )
@@ -285,7 +279,7 @@ def get_or_create_grid_context(
         regridder = xe.Regridder(
             ds_in_grid,
             ds_out_grid,
-            method="nearest_s2d",
+            method=regrid_method,
             periodic=True,
             filename=str(weights_file),
             reuse_weights=False,
@@ -293,7 +287,7 @@ def get_or_create_grid_context(
         save_weights(regridder, ocean_mask, weights_file, mask_file)
 
     print(
-        f"[xESMF GridContext 완료] grade={grade}, reuse={reuse}, "
+        f"[xESMF GridContext 완료] grade={grade}, method={regrid_method}, "
         f"파일={weights_file.name}, 소요={time.time() - t0:.2f}초"
     )
 
@@ -307,6 +301,7 @@ def get_or_create_grid_context(
         nx=nx,
         ny=ny,
         ocean_mask=ocean_mask,
+        dilated_mask=dilated_mask,
         regridder=regridder,
     )
 
@@ -316,6 +311,8 @@ def interpolate_variable_xesmf(
         spec: Dict,
         mt_idx: int,
         grid_ctx: GridContext,
+        is_scalar: bool,
+        coastal_buffer_cells: int,
 ) -> List[Optional[float]]:
     var_name = spec["name"]
     da = ds[var_name].isel(MT=mt_idx)
@@ -334,9 +331,15 @@ def interpolate_variable_xesmf(
 
     regridded_da = grid_ctx.regridder(da_in)
     grid = regridded_da.values.copy()
-    grid[~grid_ctx.ocean_mask] = np.nan
 
-    return to_json_data(grid)
+    if is_scalar:
+        grid = smooth_ocean_grid(grid, grid_ctx.dilated_mask, sigma=DEFAULT_SCALAR_SMOOTH_SIGMA)
+        round_digits = DEFAULT_SCALAR_ROUND_DIGITS
+    else:
+        grid[~grid_ctx.ocean_mask] = np.nan
+        round_digits = DEFAULT_CURRENTS_ROUND_DIGITS
+
+    return to_json_data(grid, round_digits=round_digits)
 
 
 def process_rtofs_file(
@@ -346,6 +349,7 @@ def process_rtofs_file(
         conn: Optional[sqlite3.Connection] = None,
         currents_grade: str = DEFAULT_CURRENTS_GRADE,
         scalar_grade: str = DEFAULT_SCALAR_GRADE,
+        coastal_buffer_cells: int = DEFAULT_COASTAL_BUFFER_CELLS,
 ) -> List[str]:
     generated_files: List[str] = []
     file_path, ref_time, forecast_hour = file_info
@@ -397,12 +401,13 @@ def process_rtofs_file(
             )
 
             for output_type, output_specs in grouped_specs.items():
+                is_scalar = output_type != f"{MODE}_currents"
                 grade = resolve_grade_for_output_type(
                     output_type=output_type,
                     currents_grade=currents_grade,
                     scalar_grade=scalar_grade,
                 )
-                grid_ctx = grid_contexts[grade]
+                grid_ctx = grid_contexts[output_type]
                 payload: List[Dict] = []
 
                 print(f"  -> output_type={output_type}, grade={grade} ({grid_ctx.step_deg}°)")
@@ -414,6 +419,8 @@ def process_rtofs_file(
                             spec=spec,
                             mt_idx=mt_idx,
                             grid_ctx=grid_ctx,
+                            is_scalar=is_scalar,
+                            coastal_buffer_cells=coastal_buffer_cells,
                         )
 
                         header = build_header(
@@ -432,8 +439,8 @@ def process_rtofs_file(
                         gc.collect()
 
                 if payload:
+                    payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
                     if conn:
-                        payload_json = json.dumps(payload)
                         payload_gz = sqlite3.Binary(
                             gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
                         )
@@ -450,11 +457,11 @@ def process_rtofs_file(
                         if forecast_hour == 0:
                             current_data.append(record)
                     else:
-                        output_filename = save_payload(
+                        output_filename = save_payload_text(
                             output_dir=output_dir,
                             time_str=time_str,
                             output_type=output_type,
-                            payload=payload,
+                            payload_json=payload_json,
                             step_deg=grid_ctx.step_deg,
                         )
                         generated_files.append(output_filename)
@@ -472,18 +479,18 @@ def to_json_data(grid: np.ndarray, round_digits: int = 2) -> List[Optional[float
     return [None if is_nan else float(value) for value, is_nan in zip(rounded, nan_mask)]
 
 
-def save_payload(
+def save_payload_text(
         output_dir: str,
         time_str: str,
         output_type: str,
-        payload: List[Dict],
+        payload_json: str,
         step_deg: float,
 ) -> str:
     output_filename = f"{time_str}-surface-{output_type}-rtofs-{step_deg}.json"
     output_path = Path(output_dir) / output_filename
 
     with open(output_path, "w", encoding="utf-8") as file:
-        json.dump(payload, file, ensure_ascii=False)
+        file.write(payload_json)
 
     size_mb = output_path.stat().st_size / 1024 / 1024
     print(f"[저장 완료] {MODE} / {output_type}: {output_filename} ({size_mb:.2f} MB)")
@@ -517,7 +524,7 @@ def build_header(
     }
 
 
-def get_prog_ref_time(first_diag_file: Path, first_forecast_hour: int) -> str:
+def get_diag_ref_time(first_diag_file: Path, first_forecast_hour: int) -> str:
     with xr.open_dataset(first_diag_file, chunks={"MT": 1}) as ds:
         mt_array = pd.to_datetime(ds["MT"].compute().values)
         if mt_array.size == 0:
@@ -550,7 +557,6 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
             grib2json = excluded.grib2json,
                                                                                           gzip = excluded.gzip
                      """
-
         cursor.executemany(stmt_batch, batch_data)
     except Exception as e:
         conn.rollback()
@@ -563,7 +569,6 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
                            WHERE mode = :mode
                              AND type LIKE :type_prefix
                            """
-
         stmt_current_del_params = {
             "mode": MODE,
             "type_prefix": f"{MODE}%",
@@ -581,7 +586,6 @@ def insert_payload(conn: sqlite3.Connection) -> bool:
             grib2json = excluded.grib2json,
                                                                                             gzip = excluded.gzip
                        """
-
         cursor.executemany(stmt_current, current_data)
     except Exception as e:
         conn.rollback()
@@ -612,13 +616,6 @@ def cleanup_downloaded_files(download_dir: str, mode: str = MODE) -> int:
     return deleted_count
 
 
-def validate_land_360(land_360) -> None:
-    for name, pt, expected in VERIFICATION_COORDINATES:
-        actual = land_360.covers(pt)
-        status = "PASS" if actual == expected else "FAIL"
-        print(f"[{status}] {name}: {pt} -> actual={actual} (expected={expected})")
-
-
 def collect_rtofs_files(download_dir: str) -> Dict[int, Path]:
     download_path = Path(download_dir)
     pattern = f"rtofs_glo_*_f???_{MODE}.nc"
@@ -635,49 +632,49 @@ def collect_rtofs_files(download_dir: str) -> Dict[int, Path]:
 
 def creat_argparse() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Convert RTOFS diag.nc files to GRIB2 JSON with per-type grid resolutions."
+        description="Convert RTOFS diag.nc files to GRIB2 JSON with coastal anti-aliasing dilation."
     )
     parser.add_argument("--download_dir", type=str, default=DEFAULT_DOWNLOAD_DIR)
     parser.add_argument("--output_dir", type=str, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--weights_path", type=str, default=DEFAULT_WEIGHTS_PATH)
     parser.add_argument("--mask_path", type=str, default=DEFAULT_MASK_PATH)
-    parser.add_argument("--topo_path", type=str, default=DEFAULT_TOPO_PATH)
+    parser.add_argument("--ocean_path", type=str, default=DEFAULT_OCEAN_PATH)
     parser.add_argument("--rebuild", type=str, default="Y", choices=["Y", "N"])
-    parser.add_argument("--verify_data", type=str, default="N", choices=["Y", "N"])
-    parser.add_argument("--fill_antarctica", type=str, default="N", choices=["Y", "N"])
+    parser.add_argument("--useDb", type=str, default="Y", choices=["Y", "N"])
     parser.add_argument(
         "--currents_grade",
         type=str,
         default=DEFAULT_CURRENTS_GRADE,
         choices=list(GRADE_VALUES.keys()),
-        help="Grid grade for diag_currents (default: D = 0.50°)",
     )
     parser.add_argument(
         "--scalar_grade",
         type=str,
         default=DEFAULT_SCALAR_GRADE,
         choices=list(GRADE_VALUES.keys()),
-        help="Grid grade for non-currents variables (default: B = 0.125°)",
+        help="Grid grade for scalar variables (default: D = 0.50°)",
     )
-    parser.add_argument("--useDb", type=str, default="Y", choices=["Y", "N"])
+    parser.add_argument(
+        "--coastal_buffer",
+        type=int,
+        default=DEFAULT_COASTAL_BUFFER_CELLS,
+        help="Number of land cells adjacent to coast to fill with nearest ocean value (default: 0)",
+    )
+    parser.add_argument(
+        "--scalar_method",
+        type=str,
+        default="nearest_s2d",
+        choices=["nearest_s2d"],
+        help="xESMF regridding method for scalar variables (default: nearest_s2d)",
+    )
     parser.add_argument("--db_path", type=str, default=DEFAULT_DB_PATH)
     return parser
 
 
 def main() -> None:
     args = creat_argparse().parse_args()
-    fill_antarctica = args.fill_antarctica == "Y"
 
-    land_360 = load_land_360(
-        topojson_path=args.topo_path,
-        layer="land",
-        fill_antarctica=fill_antarctica,
-    )
-
-    if args.verify_data == "Y":
-        print("[데이터 검증 시작]")
-        validate_land_360(land_360=land_360)
-        raise SystemExit(0)
+    ocean_360 = load_ocean_360(ocean_geojson_path=args.ocean_path)
 
     conn: Optional[sqlite3.Connection] = None
     if args.useDb == "Y":
@@ -689,22 +686,35 @@ def main() -> None:
         raise FileNotFoundError(f"처리할 RTOFS {MODE}.nc 파일이 없습니다: {args.download_dir}")
 
     first_hour, first_nc_file = get_first_rtofs_file(files_by_hour)
-    print(f"[첫 번째 {MODE}.nc] f{first_hour:03d}: {first_nc_file.name}")
+    ref_time = get_diag_ref_time(first_nc_file, first_hour)
 
-    ref_time = get_prog_ref_time(first_nc_file, first_hour)
+    with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
+        output_types = list(dict.fromkeys([
+            f"{MODE}_currents"
+            if var in CURRENTS_SOURCE_VARS
+            else f"{MODE}_{ds.data_vars[var].attrs.get('standard_name', var)}"
+            for var in ds.data_vars
+        ]))
 
-    required_grades = list(dict.fromkeys([args.currents_grade, args.scalar_grade]))
-    grid_contexts: Dict[str, GridContext] = {
-        grade: get_or_create_grid_context(
-            grade=grade,
-            land_360=land_360,
-            first_nc_file=first_nc_file,
-            base_weights_path=args.weights_path,
-            base_mask_path=args.mask_path,
-            rebuild=args.rebuild,
-        )
-        for grade in required_grades
-    }
+    ctx_cache: Dict[Tuple[str, str], GridContext] = {}
+    grid_contexts: Dict[str, GridContext] = {}
+    for output_type in output_types:
+        is_scalar = output_type != f"{MODE}_currents"
+        grade = args.scalar_grade if is_scalar else args.currents_grade
+        method = args.scalar_method if is_scalar else "nearest_s2d"
+        key = (grade, method)
+        if key not in ctx_cache:
+            ctx_cache[key] = get_or_create_grid_context(
+                grade=grade,
+                ocean_360=ocean_360,
+                first_nc_file=first_nc_file,
+                base_weights_path=args.weights_path,
+                base_mask_path=args.mask_path,
+                rebuild=args.rebuild,
+                regrid_method=method,
+                coastal_buffer_cells=args.coastal_buffer if is_scalar else 0,
+            )
+        grid_contexts[output_type] = ctx_cache[key]
 
     for forecast_hour, nc_file in files_by_hour.items():
         print(f"\n========== f{forecast_hour:03d} ({MODE}) 처리 시작 ==========")
@@ -716,6 +726,7 @@ def main() -> None:
                 conn=conn,
                 currents_grade=args.currents_grade,
                 scalar_grade=args.scalar_grade,
+                coastal_buffer_cells=args.coastal_buffer,
             )
         except Exception as error:
             print(f"[파일 처리 오류] {nc_file}: {error}")
@@ -725,8 +736,8 @@ def main() -> None:
 
     if conn:
         if insert_payload(conn):
-            cleanup_downloaded_files(args.download_dir, MODE)
-        conn.close()
+            #cleanup_downloaded_files(args.download_dir, MODE)
+            conn.close()
 
 
 if __name__ == "__main__":
