@@ -187,10 +187,25 @@ function createLakesLayers(geojson) {
 
 async function fetchJsonSafe(url, label) {
     if (!url) return null;
+
     try {
         const res = await fetch(url);
         if (!res.ok) throw new Error(`${label} HTTP ${res.status}`);
-        return await res.json();
+
+        const contentType = (res.headers.get('content-type') || '').toLowerCase();
+        const isOctetStream = contentType.includes('application/octet-stream');
+
+
+        if (isOctetStream) {
+            const ds = new DecompressionStream('gzip');
+            const decompressedStream = res.body.pipeThrough(ds);
+            const jsonData = await new Response(decompressedStream).json();
+            return jsonData;
+        }else {
+            return await res.json();
+        }
+
+
     } catch (err) {
         console.warn(`${label} 로드 실패:`, err);
         return null;
