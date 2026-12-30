@@ -17,10 +17,6 @@ import {
     renderRotateToggle
 } from './hud-ui.js';
 
-const HEAVY_FLOW_TYPES = new Set(['prog', 'diag']);
-let isSwitchingHeavyFlow = false;
-let heavyRotateHoldUntil = 0;
-
 let baseLayers = [];
 let currentFlowLayers = [];
 let currentScalarLayers = [];
@@ -139,12 +135,6 @@ async function applyLayerSwitch(targetDeck, {
     renderLegendBeforeFetch = false,
     renderInspectorBeforeFetch = false
 }) {
-
-    const isHeavyFlow = HEAVY_FLOW_TYPES.has(state.flowType);
-    if (isHeavyFlow) {
-        isSwitchingHeavyFlow = true;
-    }
-
     const token = ++state.sessionToken;
     state.statusMessage = '';
 
@@ -157,67 +147,51 @@ async function applyLayerSwitch(targetDeck, {
         currentFlowLayers = [];
     }
 
+    const handlers = getControlHandlers(targetDeck);
 
-    try {
+    if (renderPanelBeforeFetch) renderControlPanel(handlers);
+    if (renderLegendBeforeFetch) renderCombinedLegend();
+    if (renderInspectorBeforeFetch) renderInspector();
 
-        const handlers = getControlHandlers(targetDeck);
+    const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
+    const hasScalar = Boolean(fetchScalar)
+        && state.overlayType !== 'off'
+        && allowedForFlow.includes(state.overlayType);
 
-        if (renderPanelBeforeFetch) renderControlPanel(handlers);
-        if (renderLegendBeforeFetch) renderCombinedLegend();
-        if (renderInspectorBeforeFetch) renderInspector();
-
-        const allowedForFlow = FLOW_SCALAR_MAP[state.flowType] || ['off'];
-        const hasScalar = Boolean(fetchScalar)
-            && state.overlayType !== 'off'
-            && allowedForFlow.includes(state.overlayType);
-
-        if (resetScalarOnOff && !hasScalar) {
-            state.scalarTextureData = null;
-            currentScalarLayers = [];
-            setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
-            renderCombinedLegend();
-            startAnimationLoop(targetDeck, token);
-            return;
-        }
-
-        if (fetchFlow) {
-            const flowRange = hasScalar ? [2, 55] : [2, 85];
-            await fetchFlowData(state.flowType, token, flowRange, () => {
-                currentFlowLayers = [];
-            });
-            if (token !== state.sessionToken) return;
-        }
-
-        if (hasScalar) {
-            const scalarRange = fetchFlow ? [55, 88] : [2, 82];
-            await fetchScalarData(state.overlayType, token, scalarRange, () => {
-                currentScalarLayers = [];
-            });
-            if (token !== state.sessionToken) return;
-        }
-
-        if (renderPanelAfterFetch) renderControlPanel(handlers);
+    if (resetScalarOnOff && !hasScalar) {
+        state.scalarTextureData = null;
+        currentScalarLayers = [];
+        setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
         renderCombinedLegend();
-        renderInspector();
         startAnimationLoop(targetDeck, token);
-
-
-        const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
-        if (resolvedLabel) {
-            await finalizeRender(targetDeck, token, resolvedLabel);
-        }
-
-
-    } finally {
-        if (token === state.sessionToken) {
-            isSwitchingHeavyFlow = false;
-            if (isHeavyFlow) {
-                // 첫 렌더 직후 GPU 업로드 잔여 프레임 1~2개 완충
-                heavyRotateHoldUntil = performance.now() + 250;
-            }
-        }
+        return;
     }
 
+    if (fetchFlow) {
+        const flowRange = hasScalar ? [2, 55] : [2, 85];
+        await fetchFlowData(state.flowType, token, flowRange, () => {
+            currentFlowLayers = [];
+        });
+        if (token !== state.sessionToken) return;
+    }
+
+    if (hasScalar) {
+        const scalarRange = fetchFlow ? [55, 88] : [2, 82];
+        await fetchScalarData(state.overlayType, token, scalarRange, () => {
+            currentScalarLayers = [];
+        });
+        if (token !== state.sessionToken) return;
+    }
+
+    if (renderPanelAfterFetch) renderControlPanel(handlers);
+    renderCombinedLegend();
+    renderInspector();
+    startAnimationLoop(targetDeck, token);
+
+    const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
+    if (resolvedLabel) {
+        await finalizeRender(targetDeck, token, resolvedLabel);
+    }
 }
 
 export async function switchTimeNav(targetDeck, navId, offsetHours) {
@@ -613,18 +587,11 @@ function startAnimationLoop(targetDeck, token) {
             })
         };
 
-        const isHeavyFlow = HEAVY_FLOW_TYPES.has(flowType);
-        const isFrameSpike = isHeavyFlow && dtSec > 0.05; // 예: 20fps 이하로 밀릴 때
-        const isHoldActive =
-            isHeavyFlow &&
-            (isSwitchingHeavyFlow || isFrameSpike || now < heavyRotateHoldUntil);
 
         if (isAutoRotating && !isIntroTransitioning && currentViewState) {
-            const rotateDelta = isHoldActive ? 0 : dtSec * ROTATE_DEG_PER_SEC;
-
             currentViewState = {
                 ...currentViewState,
-                longitude: normalizeLongitude(currentViewState.longitude - rotateDelta),
+                longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
                 transitionDuration: 0
             };
 
@@ -646,7 +613,6 @@ async function finalizeRender(targetDeck, token, label) {
     if (token !== state.sessionToken) return;
 
     setProgress(token, { active: true, phase: 'done', label, percent: 100, detail: '렌더링 완료' });
-
     window.setTimeout(() => {
         if (token === state.sessionToken && state.progress.phase === 'done') {
             setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
