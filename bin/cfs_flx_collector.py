@@ -490,7 +490,7 @@ def decode_cfs_flux(use_db: str) -> None:
                             output_type,
                             "surface",
                             "level",
-                            payload_json,
+                            "",
                             payload_gz,
                         )
 

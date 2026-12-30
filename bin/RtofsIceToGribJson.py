@@ -581,9 +581,7 @@ def process_ice_file(
                         payload_gz = sqlite3.Binary(
                             gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
                         )
-
-
-                        record = (time_str, MODE, output_type, "surface", "level", payload_json, payload_gz)
+                        record = (time_str, MODE, output_type, "surface", "level", "", payload_gz)
                         batch_data.append(record)
                         if forecast_hour == 0:
                             current_data.append(record)

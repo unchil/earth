@@ -311,7 +311,7 @@ def main():
                                 )
 
                                 level_str = f"{int(level)}hPa"
-                                record = (valid_time, mode, output_type, surface, level_str, payload_json, payload_gz)
+                                record = (valid_time, mode, output_type, surface, level_str, "", payload_gz)
 
                                 batch_data.append(record)
                                 if offset_hours == 0:

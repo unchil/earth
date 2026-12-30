@@ -22,11 +22,11 @@ let presetStatusTimerId = null;
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
-const TIMELINE_MIN_STEP = -20;
-const TIMELINE_MAX_STEP = 20;
+const TIMELINE_MIN_STEP = -24;
+const TIMELINE_MAX_STEP = 24;
 
 const timelineState = {
-    step: 0,              // 현재 슬라이더 스텝 (-16 ~ +16, 중앙: 0)
+    step: 0,              // 현재 슬라이더 스텝 (-8 ~ +24, 중앙: 0)
     lastValidStep: 0,     // 로드 실패 시 롤백할 마지막 정상 스텝
     isPlaying: false,     // 재생 여부
     timerId: null,        // setInterval 핸들
@@ -1444,7 +1444,7 @@ export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
                     max="${TIMELINE_MAX_STEP}"
                     step="1"
                     value="${timelineState.step}"
-                    aria-label="Timeline step slider (-16 to +16)"
+                    aria-label="Timeline step slider (${TIMELINE_MIN_STEP} to ${TIMELINE_MAX_STEP})"
                     style="width:100%; cursor:pointer; accent-color:#38bdf8;"
                 />
             </div>

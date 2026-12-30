@@ -459,7 +459,7 @@ def process_rtofs_file(
                             output_type,
                             "surface",
                             "level",
-                            payload_json,
+                            "",
                             payload_gz,
                         )
                         batch_data.append(record)

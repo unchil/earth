@@ -588,7 +588,7 @@ def decode_and_insert_baa(
                 DATA_TYPE,
                 SURFACE,
                 LEVEL,
-                payload_json,
+                "",
                 payload_gz,
             )
 
