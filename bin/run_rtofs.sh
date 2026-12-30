@@ -32,11 +32,10 @@ echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 정상 종료 -> 병렬 �
 PID_DIAG=$!
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsProgToGribJson.py" &
 PID_PROG=$!
-"${PYTHON_BIN}" "${BIN_DIR}/RtofsIceToGribJson.py" &
-PID_ICE=$!
+
 
 EXIT_CODE=0
-for pid in "${PID_DIAG}" "${PID_PROG}" "${PID_ICE}" ; do
+for pid in "${PID_DIAG}" "${PID_PROG}"  ; do
     if ! wait "${pid}"; then
         echo "[$(date '+%Y-%m-%d %H:%M:%S')] 경고: PID ${pid} 작업이 비정상 종료되었습니다."
         EXIT_CODE=1
