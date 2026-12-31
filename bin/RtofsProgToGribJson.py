@@ -36,7 +36,7 @@ GRADE_VALUES = {
     "E": 1.0,
 }
 
-DEFAULT_SCALAR_SMOOTH_SIGMA = 0.8  # 0이면 비활성화 (계단 완화용)
+DEFAULT_SCALAR_SMOOTH_SIGMA = 0.6  # 0이면 비활성화 (계단 완화용)
 
 DEFAULT_CURRENTS_GRADE = "D"
 # 용량 절감을 위해 기본값을 C(0.25°)로 하향 조정 (B 대비 약 75% 용량 감소)
@@ -70,6 +70,7 @@ current_data: List[Tuple] = []
 def smooth_ocean_grid(grid: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
     """육지(NaN)가 주변 바다 값에 섞이지 않도록 정규화 컨볼루션(Normalized Convolution)으로 스무딩합니다."""
     if sigma <= 0:
+        grid[~mask] = np.nan
         return grid
     valid = mask & np.isfinite(grid)
     if not np.any(valid):
@@ -646,7 +647,7 @@ def creat_argparse() -> argparse.ArgumentParser:
         "--scalar_method",
         type=str,
         default="nearest_s2d",
-        choices=[ "nearest_s2d"],
+        choices=["nearest_s2d", "bilinear"],
         help="xESMF regridding method for scalar variables (default: nearest_s2d)",
     )
     parser.add_argument("--db_path", type=str, default=DEFAULT_DB_PATH)

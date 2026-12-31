@@ -35,7 +35,7 @@ GRADE_VALUES = {
     "E": 1.0,
 }
 
-DEFAULT_SCALAR_SMOOTH_SIGMA = 0.8  # 0이면 비활성화 (계단 완화용)
+DEFAULT_SCALAR_SMOOTH_SIGMA = 0.6  # 0이면 비활성화 (계단 완화용)
 
 DEFAULT_CURRENTS_GRADE = "D"
 DEFAULT_SCALAR_GRADE = "C"
@@ -71,7 +71,9 @@ current_data: List[Tuple] = []
 def smooth_ocean_grid(grid: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
     """육지(NaN)가 주변 바다 값에 섞이지 않도록 정규화 컨볼루션(Normalized Convolution)으로 스무딩합니다."""
     if sigma <= 0:
+        grid[~mask] = np.nan
         return grid
+
     valid = mask & np.isfinite(grid)
     if not np.any(valid):
         return grid
@@ -265,12 +267,33 @@ def get_or_create_grid_context(
             "mask": (["lat", "lon"], ocean_mask.astype(np.int8)),
         },
     )
+    """
+    # 전역 경도를 감싸는 격자라면 periodic=True
+    # method="bilinear" 일때
+    # ignore_degenerate=True : 퇴화 격자 오류(rc = 506 등): 격자 셀이 찌그러져 실패할 때 우회
+    # skipna와 na_thres는 xe.Regridder 객체를 생성할 때가 아니라, 실제 데이터를 넣고 실행(호출)할 때 전달
+    # skipna=True : 주변 4개 점 중 NaN인 점은 계산에서 제외하고, 유효한(정상) 점들의 가중치만 다시 정규화(합이 1이 되도록 비율 조정)하여 평균을 냅니다.
+    # na_thres (결측 임계치, 0.0 ~ 1.0) : skipna=True를 켰을 때, "주변에 NaN이 어느 정도 비율까지 있을 때만 유효한 값으로 인정할 것인가?"를 결정하는 기준선
 
+    # 참고 (정적 마스크와의 차이):
+    만약 육지/해양 마스크가 시간에 따라 변하지 않고 고정되어 있다면, ds_in['mask']와 ds_out['mask']를 미리 정의해서 
+    xe.Regridder 생성 시 넘겨주는 것이 가장 정확합니다. 
+    반대로 시간에 따라 구름이나 해빙 등으로 NaN 위치가 계속 변하는 데이터라면 위처럼 skipna=True와 na_thres를 사용하는 것이 적합합니다.
+    --------------------------------------------------------------------------------------------------------------------
+    설정 예시	                   | 동작 방식	                                 |       특징 및 용도
+    --------------------------------------------------------------------------------------------------------------------
+    skipna=False  (기본값)       |    주변 4점 중 NaN이 1개라도 있으면 결과는 NaN	 | 가장 보수적. 경계면 데이터 손실이 큼.
+    skipna=True, na_thres=1.0  |    주변 4점 중 NaN이 3개 있어도 남은 1개 값으로 채움  | 데이터 영역을 최대한 넓게 보존 (외삽에 가까운 효과).
+    skipna=True, na_thres=0.5  |    NaN의 가중치 합이 50% 이하일 때만 값을 계산	     | 가장 널리 쓰이는 균형점. 왜곡을 줄이면서 경계 보존.
+    skipna=True, na_thres=0.0  |    NaN 가중치가 0을 초과하면 NaN 처리	         | 사실상 skipna=False와 동일하게 작동.
+    --------------------------------------------------------------------------------------------------------------------
+    """
     if reuse:
         regridder = xe.Regridder(
             ds_in_grid,
             ds_out_grid,
             method=regrid_method,
+            ignore_degenerate=True,
             periodic=True,
             weights=str(weights_file),
         )
@@ -279,6 +302,7 @@ def get_or_create_grid_context(
             ds_in_grid,
             ds_out_grid,
             method=regrid_method,
+            ignore_degenerate=True,
             periodic=True,
             filename=str(weights_file),
             reuse_weights=False,
