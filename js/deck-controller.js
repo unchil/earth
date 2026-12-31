@@ -163,7 +163,7 @@ async function applyLayerSwitch(targetDeck, {
         currentScalarLayers = [];
         setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
         renderCombinedLegend();
-        //ensureAnimationLoop(targetDeck);
+        ensureAnimationLoop(targetDeck);
         return;
     }
 
@@ -186,7 +186,7 @@ async function applyLayerSwitch(targetDeck, {
     if (renderPanelAfterFetch) renderControlPanel(handlers);
     renderCombinedLegend();
     renderInspector();
-    //ensureAnimationLoop(targetDeck);
+    ensureAnimationLoop(targetDeck);
 
 
     const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
@@ -205,7 +205,7 @@ export async function switchTimeNav(targetDeck, navId, offsetHours) {
         },
         resetFlowTexture: false, // 기존 화면을 유지한 채 백그라운드에서 새 데이터 패치
         renderPanelBeforeFetch: false, // 불필요한 전체 DOM 리렌더링 방지
-        renderPanelAfterFetch: false,  // 시간 배지 갱신만 수행하도록 최적화
+        renderPanelAfterFetch: true,  // 시간 배지 갱신만 수행하도록 최적화
         renderLegendBeforeFetch: false,
         renderInspectorBeforeFetch: false,
         fetchFlow: true,
@@ -514,7 +514,6 @@ export function createDeckInstance(config = APP_CONFIG) {
         }
     });
 
-    startAnimationLoop(deckInstance);
 
     return deckInstance;
 }
