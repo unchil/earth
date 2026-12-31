@@ -38,8 +38,7 @@ GRADE_VALUES = {
 DEFAULT_SCALAR_SMOOTH_SIGMA = 0.8  # 0이면 비활성화 (계단 완화용)
 
 DEFAULT_CURRENTS_GRADE = "D"
-# 용량 절감을 위해 기본값을 D(0.50°)로 설정
-DEFAULT_SCALAR_GRADE = "D"
+DEFAULT_SCALAR_GRADE = "C"
 # 해안선 계단 현상 방지용 육지 방향 확장(dilation) 셀 수
 DEFAULT_COASTAL_BUFFER_CELLS = 0
 # 변수별 소수점 반올림 자릿수
@@ -652,7 +651,7 @@ def creat_argparse() -> argparse.ArgumentParser:
         type=str,
         default=DEFAULT_SCALAR_GRADE,
         choices=list(GRADE_VALUES.keys()),
-        help="Grid grade for scalar variables (default: D = 0.50°)",
+        help="Grid grade for scalar variables (default: C = 0.25°)",
     )
     parser.add_argument(
         "--coastal_buffer",
@@ -664,7 +663,7 @@ def creat_argparse() -> argparse.ArgumentParser:
         "--scalar_method",
         type=str,
         default="nearest_s2d",
-        choices=["nearest_s2d"],
+        choices=["nearest_s2d", "bilinear"],
         help="xESMF regridding method for scalar variables (default: nearest_s2d)",
     )
     parser.add_argument("--db_path", type=str, default=DEFAULT_DB_PATH)

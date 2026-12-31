@@ -40,7 +40,7 @@ DEFAULT_SCALAR_SMOOTH_SIGMA = 0.8  # 0이면 비활성화 (계단 완화용)
 
 DEFAULT_CURRENTS_GRADE = "D"
 # 용량 절감을 위해 기본값을 C(0.25°)로 하향 조정 (B 대비 약 75% 용량 감소)
-DEFAULT_SCALAR_GRADE = "D"
+DEFAULT_SCALAR_GRADE = "C"
 # 해안선 계단 현상 방지용 육지 방향 확장(dilation) 셀 수
 DEFAULT_COASTAL_BUFFER_CELLS = 0
 # 스칼라 변수 소수점 반올림 자릿수
@@ -634,7 +634,7 @@ def creat_argparse() -> argparse.ArgumentParser:
         type=str,
         default=DEFAULT_SCALAR_GRADE,
         choices=list(GRADE_VALUES.keys()),
-        help="Grid grade for scalar variables (default: D = 0.50°)",
+        help="Grid grade for scalar variables (default: C = 0.25°)",
     )
     parser.add_argument(
         "--coastal_buffer",
