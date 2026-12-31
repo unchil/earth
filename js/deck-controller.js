@@ -65,7 +65,6 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     introTimerId = window.setTimeout(() => {
         introTimerId = null;
         isIntroTransitioning = false;
-        isAutoRotating = true;
         lastFrameTime = performance.now();
         currentViewState = {
             ...(currentViewState || base),

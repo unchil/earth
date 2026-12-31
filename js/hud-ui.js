@@ -1068,8 +1068,8 @@ export function renderRotateToggle({ isRotating = false, onToggle } = {}) {
                 box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
             "
         >
-            <span aria-hidden="true">${isRotating ? '▶':   '⏸'}</span>
-            <span>${isRotating ? 'Rotation' :   'Stop' }</span>
+            <span aria-hidden="true">${isRotating ?  '⏸' : '▶'}</span>
+            <span>${isRotating ? 'Stop' : 'Rotation' }</span>
         </button>
     `;
 
