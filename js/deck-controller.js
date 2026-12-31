@@ -163,7 +163,7 @@ async function applyLayerSwitch(targetDeck, {
         currentScalarLayers = [];
         setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
         renderCombinedLegend();
-        startAnimationLoop(targetDeck, token);
+        //ensureAnimationLoop(targetDeck);
         return;
     }
 
@@ -186,7 +186,8 @@ async function applyLayerSwitch(targetDeck, {
     if (renderPanelAfterFetch) renderControlPanel(handlers);
     renderCombinedLegend();
     renderInspector();
-    startAnimationLoop(targetDeck, token);
+    //ensureAnimationLoop(targetDeck);
+
 
     const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
     if (resolvedLabel) {
@@ -202,10 +203,11 @@ export async function switchTimeNav(targetDeck, navId, offsetHours) {
                 ? 'current'
                 : shiftTimeString(getNavAnchorTime(), offsetHours);
         },
-        resetFlowTexture: true,
-        renderPanelBeforeFetch: true,
-        renderLegendBeforeFetch: true,
-        renderInspectorBeforeFetch: true,
+        resetFlowTexture: false, // 기존 화면을 유지한 채 백그라운드에서 새 데이터 패치
+        renderPanelBeforeFetch: false, // 불필요한 전체 DOM 리렌더링 방지
+        renderPanelAfterFetch: false,  // 시간 배지 갱신만 수행하도록 최적화
+        renderLegendBeforeFetch: false,
+        renderInspectorBeforeFetch: false,
         fetchFlow: true,
         fetchScalar: true,
         label: (hasScalar) => {
@@ -306,10 +308,8 @@ zoom >= 2.5,1.0,대륙/해역 수준. 기본적인 디테일 유지
  */
 function getScalarGridStep(zoom) {
 
-    if (zoom >= 6) return 0.10;
-    if (zoom >= 5) return 0.15;
-    if (zoom >= 4) return 0.25;
-    if (zoom >= 3) return 0.5;
+    if (zoom >= 6) return 0.25;
+    if (zoom >= 4) return 0.5;
     if (zoom >= 2.5) return 1.0;
     return 2.0;
 }
@@ -514,23 +514,27 @@ export function createDeckInstance(config = APP_CONFIG) {
         }
     });
 
+    startAnimationLoop(deckInstance);
+
     return deckInstance;
 }
 
 
-function startAnimationLoop(targetDeck, token) {
-    if (state.rafId !== null) {
-        cancelAnimationFrame(state.rafId);
-        state.rafId = null;
-    }
+let isLoopRunning = false;
+
+export function ensureAnimationLoop(targetDeck = deckInstance) {
+    if (isLoopRunning || !targetDeck) return;
+    isLoopRunning = true;
 
     const startTime = performance.now();
     lastFrameTime = startTime;
 
     function renderFrame(now) {
-        if (token !== state.sessionToken) return;
+        if (!isLoopRunning) return;
 
-        const dtSec = lastFrameTime ? Math.min((now - lastFrameTime) * 0.001, 0.1) : 0;
+        // 프레임 드롭이 생겨도 자연스럽게 이어지도록 delta 계산
+        const rawDt = (now - (lastFrameTime ?? now)) * 0.001;
+        const dtSec = Math.min(Math.max(rawDt, 0), 0.1);
         lastFrameTime = now;
 
         const elapsedSec = (now - startTime) * 0.001;
@@ -539,6 +543,110 @@ function startAnimationLoop(targetDeck, token) {
         const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
         const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
 
+        let lastScalarTextureRef = null;
+        let lastScalarOverlayType = null;
+        let lastScalarGridStep = null;
+
+        // 스칼라 레이어: 새 데이터가 준비되었을 때만 교체 (매 프레임 new 생성 방지 가능)
+        if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {
+            const gridStep = getScalarGridStep(state.zoom);
+
+            const needsRebuild =
+                lastScalarTextureRef !== state.scalarTextureData ||
+                lastScalarOverlayType !== state.overlayType ||
+                lastScalarGridStep !== gridStep;
+
+            if (needsRebuild) {
+                currentScalarLayers = [
+                    new ScalarGlobeLayer({
+                        id: 'scalar-globe-layer',
+                        overlayType: state.overlayType,
+                        scalarTextureData: state.scalarTextureData,
+                        lonStep: gridStep,
+                        latStep: gridStep
+                    })
+                ];
+                lastScalarTextureRef = state.scalarTextureData;
+                lastScalarOverlayType = state.overlayType;
+                lastScalarGridStep = gridStep;
+            }
+
+        } else {
+            currentScalarLayers = [];
+            lastScalarTextureRef = null;
+        }
+
+        // 플로우 레이어: 이전 데이터가 있다면 새 데이터 로딩 중에도 유지
+        if (state.windTextureData && preset) {
+            currentFlowLayers = [
+                new ParticleTrailGlobeLayer({
+                    id: 'particle-trail-globe-layer',
+                    flowType,
+                    windTextureData: state.windTextureData,
+                    particleCount: preset.particleCount,
+                    trailSegments: preset.trailSegments,
+                    time: elapsedSec,
+                    speedFactor: preset.speedFactor,
+                    trailStep: preset.trailStep,
+                    cycleDuration: preset.cycleDuration,
+                    trailWidth: preset.trailWidth,
+                    opacity: preset.opacity,
+                    speedThresholds: preset.speedThresholds,
+                    alphaRange: preset.alphaRange,
+                    minDiscardAlpha: preset.minDiscardAlpha
+                })
+            ];
+        }
+
+        const nextProps = {
+            layers: buildLayers({
+                base: activeBase,
+                flow: currentFlowLayers,
+                scalar: currentScalarLayers,
+                marker: buildClickMarkerLayers(state.clickedCoord)
+            })
+        };
+
+        if (isAutoRotating && !isIntroTransitioning && currentViewState) {
+            currentViewState = {
+                ...currentViewState,
+                longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
+                transitionDuration: 0
+            };
+            nextProps.viewState = currentViewState;
+        }
+
+        targetDeck.setProps(nextProps);
+        state.rafId = requestAnimationFrame(renderFrame);
+    }
+
+    state.rafId = requestAnimationFrame(renderFrame);
+}
+
+let isAnimationLoopStarted = false;
+
+function startAnimationLoop(targetDeck = deckInstance) {
+    if (!targetDeck) return;
+    if (isAnimationLoopStarted) return;
+
+    if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+    }
+
+    isAnimationLoopStarted = true;
+    const startTime = performance.now();
+    lastFrameTime = startTime;
+
+    function renderFrame(now) {
+        const dtSec = lastFrameTime ? Math.min((now - lastFrameTime) * 0.001, 0.1) : 0;
+        lastFrameTime = now;
+
+        const elapsedSec = (now - startTime) * 0.001;
+        const flowType = state.flowType;
+        const preset = FLOW_PRESETS[flowType];
+        const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
+        const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
 
         currentScalarLayers = [];
         if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {
@@ -576,8 +684,6 @@ function startAnimationLoop(targetDeck, token) {
             ];
         }
 
-
-
         const nextProps = {
             layers: buildLayers({
                 base: activeBase,
@@ -587,20 +693,16 @@ function startAnimationLoop(targetDeck, token) {
             })
         };
 
-
         if (isAutoRotating && !isIntroTransitioning && currentViewState) {
             currentViewState = {
                 ...currentViewState,
                 longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
                 transitionDuration: 0
             };
-
             nextProps.viewState = currentViewState;
         }
 
-
         targetDeck.setProps(nextProps);
-
         state.rafId = requestAnimationFrame(renderFrame);
     }
 

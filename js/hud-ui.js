@@ -1289,14 +1289,15 @@ function toggleTimelinePlayback() {
         return;
     }
 
-    setAutoRotate(timelineState.isPlaying);
 
     if (timelineState.isPlaying ) {
         stopTimelinePlayback();
+        setAutoRotate(false); // 필요 시 유지
         return;
     }
 
     timelineState.isPlaying = true;
+    setAutoRotate(true);
     updateBottomTimelineUI();
 
 

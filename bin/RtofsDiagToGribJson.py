@@ -30,9 +30,10 @@ DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater
 GRADE_VALUES = {
     "A": 0.0625,
     "B": 0.125,
-    "C": 0.25,
-    "D": 0.50,
-    "E": 1.0,
+    "C": 0.20,
+    "D": 0.25,
+    "E": 0.50,
+    "F": 1.0,
 }
 
 DEFAULT_SCALAR_SMOOTH_SIGMA = 0.6  # 0이면 비활성화 (계단 완화용)
@@ -675,7 +676,7 @@ def creat_argparse() -> argparse.ArgumentParser:
         type=str,
         default=DEFAULT_SCALAR_GRADE,
         choices=list(GRADE_VALUES.keys()),
-        help="Grid grade for scalar variables (default: C = 0.25°)",
+        help="Grid grade for scalar variables (default: C = 0.20°)",
     )
     parser.add_argument(
         "--coastal_buffer",
