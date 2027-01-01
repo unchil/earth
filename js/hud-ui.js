@@ -553,12 +553,11 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
                 >${tzLabel}:${activeTimeText}</button>
             </div>
             <div class="nav-btn-group" role="group" aria-label="Time Navigation">
-                ${navButtons.map((btn) => {
-        const isActive = (btn.id === 'current' && state.currentTime === 'current') ||
-        (btn.id !== 'current' && state.currentTime !== 'current' && btn.tooltip.endsWith(state.currentTime))
-            ? 'active' : '';
-        return `<button type="button" class="nav-btn ${isActive}" data-nav-id="${btn.id}" data-offset-hours="${btn.offsetHours}" data-tooltip="${btn.tooltip}" aria-label="${btn.ariaLabel}">${btn.icon}</button>`;
-    }).join('')}
+                ${ 
+                    navButtons.map((btn) => {
+                        return `<button type="button" class="nav-btn" data-nav-id="${btn.id}" data-offset-hours="${btn.offsetHours}" data-tooltip="${btn.tooltip}" aria-label="${btn.ariaLabel}">${btn.icon}</button>`;
+                    }).join('')
+                }
             </div>
         </div>
     `;
