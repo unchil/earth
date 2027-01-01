@@ -617,25 +617,32 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
         updateActiveTimeUI(containerId);
     });
 
+
+
     el.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
         btn.addEventListener('click', () => {
-
-            if( state.currentTime === 'current' && btn.ariaLabel === 'Current') return;
-
+            if (btn.disabled || timelineState.isLoading) return;
 
             const navId = btn.getAttribute('data-nav-id');
             const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
 
+            if (navId !== 'current') {
+                const { min, max } = getTimelineBounds();
+                const deltaSteps = Math.round(offsetHours / getStepHoursForCurrentFlow());
+                const nextStep = timelineState.step + deltaSteps;
+                if (nextStep < min || nextStep > max) {
+                    updateNavButtonsState(containerId);
+                    return;
+                }
+            }
+
             syncTimelineStepFromNav(navId, offsetHours);
             handleNavRequest(onSelectNav, navId, offsetHours);
-
         });
     });
 
     // 하단 중앙 타임라인 UI도 함께 렌더링 및 핸들러 최신화
     renderBottomTimeline({ onSelectNav });
-
-
 
     el.querySelector('#flow-select')?.addEventListener('change', (e) => {
         const nextFlow = e.target.value;
@@ -652,8 +659,6 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
 
     });
 
-
-
     el.querySelector('#air-height-select')?.addEventListener('change', (e) => onSelectHeight(e.target.value));
 
     el.querySelector('#scalar-select')?.addEventListener('change', (e) => {
@@ -666,6 +671,9 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
         // onSelectOverlay 내부에서 state.overlayType을 갱신한 직후 UI 반영
         updateBottomTimelineUI();
     });
+
+
+
 }
 
 /**
@@ -1250,6 +1258,40 @@ function isTimelineDisabled() {
 }
 
 
+function updateNavButtonsState(containerId = APP_CONFIG.controlsId) {
+    const ctrlEl = document.getElementById(containerId);
+    if (!ctrlEl) return;
+
+    const { min, max } = getTimelineBounds();
+    const stepHours = getStepHoursForCurrentFlow();
+    const timelineDisabled = isTimelineDisabled();
+
+    ctrlEl.querySelectorAll('.nav-btn[data-nav-id]').forEach((btn) => {
+        const navId = btn.getAttribute('data-nav-id');
+        const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
+
+        if (navId === 'current') {
+            const isAlreadyCurrent = timelineState.step === 0 && state.currentTime === 'current';
+            const isDisabled = timelineState.isLoading || isAlreadyCurrent;
+            btn.disabled = isDisabled;
+            btn.setAttribute('aria-disabled', String(isDisabled));
+            btn.title = isAlreadyCurrent ? '현재 시점입니다.' : '현재 시점으로 이동';
+            return;
+        }
+
+        const deltaSteps = Math.round(offsetHours / stepHours);
+        const nextStep = timelineState.step + deltaSteps;
+        const isOutOfBounds = nextStep < min || nextStep > max;
+        const shouldDisable = timelineDisabled || timelineState.isLoading || isOutOfBounds;
+
+        btn.disabled = shouldDisable;
+        btn.setAttribute('aria-disabled', String(shouldDisable));
+        btn.title = isOutOfBounds
+            ? `타임라인 범위(${min} ~ +${max} step)를 벗어납니다.`
+            : '';
+    });
+}
+
 
 /**
  * 하단 타임라인 DOM 상태만 빠르게 갱신
@@ -1325,6 +1367,8 @@ function updateBottomTimelineUI() {
             timeBadge.textContent = tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode);
         }
     }
+
+    updateNavButtonsState();
 }
 
 /**
