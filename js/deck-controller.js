@@ -26,13 +26,16 @@ let hasPlayedIntroZoom = false;
 let currentViewState = null;
 let isIntroTransitioning = false;
 
-let isAutoRotating = APP_CONFIG.autoRotate?.enabled ?? false;
-state.isAutoRotating = isAutoRotating;
-
 let lastFrameTime = null;
 const ROTATE_DEG_PER_SEC = APP_CONFIG.autoRotate?.degPerSecond ?? 1.0;
 
 let introTimerId = null;
+
+let isLoopRunning = false;
+let lastScalarTextureRef = null;
+let lastScalarOverlayType = null;
+let lastScalarGridStep = null;
+
 
 
 export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
@@ -80,17 +83,17 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
 // 1) 자전 상태를 명시적으로 제어하는 내부 함수 (무한 루프 방지용)
 export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
     const nextState = Boolean(nextRotating);
-    if (isAutoRotating === nextState) return;
+    if (state.isAutoRotating === nextState) return;
 
-    isAutoRotating = nextState;
     state.isAutoRotating = nextState;
+
     lastFrameTime = performance.now();
 
     if (!currentViewState) {
         currentViewState = { ...APP_CONFIG.initialViewState };
     }
 
-    if (!isAutoRotating && targetDeck) {
+    if (!nextState && targetDeck) {
         const base = currentViewState || APP_CONFIG.initialViewState;
         const resetViewState = {
             longitude: normalizeLongitude(base.longitude ?? APP_CONFIG.initialViewState.longitude),
@@ -111,7 +114,7 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
 
     // UI 버튼 갱신 (상태 변경 후 렌더링)
     renderRotateToggle({
-        isRotating: isAutoRotating,
+        isRotating: nextState,
         onToggle: () => toggleAutoRotate(targetDeck)
     });
 }
@@ -120,7 +123,7 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
 
 // 2) 기존 toggleAutoRotate: 타임라인 재생과 연동
 export function toggleAutoRotate(targetDeck = deckInstance) {
-    const nextRotating = !isAutoRotating;
+    const nextRotating = !state.isAutoRotating;
     setAutoRotate(nextRotating, targetDeck);
 
 }
@@ -163,9 +166,6 @@ async function applyLayerSwitch(targetDeck, {
     if (resetScalarOnOff && !hasScalar) {
         state.scalarTextureData = null;
         currentScalarLayers = [];
-        if(!isAutoRotating){
-            setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
-        }
         renderCombinedLegend();
         ensureAnimationLoop(targetDeck);
         return;
@@ -194,7 +194,7 @@ async function applyLayerSwitch(targetDeck, {
 
 
     const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
-    if (resolvedLabel && !isAutoRotating && !state.isTimelinePlaying) {
+    if (resolvedLabel && !state.isAutoRotating && !state.isTimelinePlaying) {
         await finalizeRender(targetDeck, token, resolvedLabel);
     }
 }
@@ -508,7 +508,7 @@ export function createDeckInstance(config = APP_CONFIG) {
     });
 
     renderRotateToggle({
-        isRotating: isAutoRotating,
+        isRotating: state.isAutoRotating,
         onToggle: () => toggleAutoRotate(deckInstance)
     });
 
@@ -523,10 +523,6 @@ export function createDeckInstance(config = APP_CONFIG) {
 }
 
 
-let isLoopRunning = false;
-let lastScalarTextureRef = null;
-let lastScalarOverlayType = null;
-let lastScalarGridStep = null;
 
 export function ensureAnimationLoop(targetDeck = deckInstance) {
     if (isLoopRunning || !targetDeck) return;
@@ -611,7 +607,7 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
             })
         };
 
-        if (isAutoRotating && !isIntroTransitioning && currentViewState) {
+        if (state.isAutoRotating && !isIntroTransitioning && currentViewState) {
             currentViewState = {
                 ...currentViewState,
                 longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
@@ -697,7 +693,7 @@ function startAnimationLoop(targetDeck = deckInstance) {
             })
         };
 
-        if (isAutoRotating && !isIntroTransitioning && currentViewState) {
+        if (state.isAutoRotating && !isIntroTransitioning && currentViewState) {
             currentViewState = {
                 ...currentViewState,
                 longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
