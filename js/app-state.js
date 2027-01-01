@@ -16,6 +16,8 @@ export const state = {
     rafId: null,
     sessionToken: 0,
     statusMessage: '',
+    isAutoRotating: false,
+    isTimelinePlaying: false,
     progress: {
         active: false,
         phase: 'idle',

@@ -14,6 +14,12 @@ import {
     resolveFlowType
 } from './flow-config.js';
 
+// isAutoRotating이 true일 때는 setProgress 호출을 무시하는 래퍼 함수
+function updateProgress(token, payload) {
+    if (state.isAutoRotating || state.isTimelinePlaying) return;
+    setProgress(token, payload);
+}
+
 export function getEffectiveFlowUrl(flowType) {
     let url = APP_CONFIG.dataUrls[flowType] || APP_CONFIG.dataUrls.prog;
     if (flowType === 'air') url = buildUrlWithLevel(url, state.airLevel);
@@ -36,7 +42,7 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
         const remainMin = Math.ceil(remainMs / 60000);
 
         // 캐시 사용 시 프로그레스 바를 숨김
-        setProgress(token, {
+        updateProgress(token, {
             active: false,
             phase: 'idle',
             label,
@@ -78,7 +84,7 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
                         ? Math.min(1, loadedBytes / totalBytes)
                         : 1 - Math.exp(-(++unknownChunkCount) / 25);
 
-                    setProgress(token, {
+                    updateProgress(token, {
                         active: true,
                         phase: 'downloading',
                         label,
@@ -157,7 +163,7 @@ export async function fetchJsonWithProgress(url, token, label, rangeStart, range
             }
         });
     } else {
-        setProgress(token, {
+        updateProgress(token, {
             active: true,
             phase: 'downloading',
             label,
@@ -178,13 +184,7 @@ export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFl
     const label = `${FLOW_PRESETS[flowType]?.label || flowType} Flow`;
     try {
 
-        const isCached = Boolean(getCachedUrlEntry(url));
-
-        // 캐시가 없을 때만 '연결 중' 프로그레스 표시
-        if (!isCached) {
-            setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
-        }
-
+        updateProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '연결 중' });
 
         const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
         if (!gribJson || token !== state.sessionToken) return;
@@ -203,7 +203,7 @@ export async function fetchFlowData(flowType, token, range = [0, 100], onEmptyFl
         state.windTextureData = null;
         onEmptyFlow?.();
         state.statusMessage = `${FLOW_PRESETS[flowType].label} 데이터(${url})를 불러오지 못해 프리셋 범례만 표시 중입니다.`;
-        setProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
+        updateProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
     }
 }
 
@@ -218,12 +218,7 @@ export async function fetchScalarData(overlayType, token, range = [0, 100], onEm
     const label = `${SCALAR_PRESETS[overlayType]?.label || overlayType} Scalar`;
     try {
 
-        const isCached = Boolean(getCachedUrlEntry(url));
-
-        // 캐시가 없을 때만 '스칼라 연결 중' 프로그레스 표시
-        if (!isCached) {
-            setProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '스칼라 연결 중' });
-        }
+        updateProgress(token, { active: true, phase: 'downloading', label, percent: range[0], detail: '스칼라 연결 중' });
 
         const gribJson = await fetchJsonWithProgress(url, token, label, range[0], range[1]);
         if (!gribJson || token !== state.sessionToken) return;
@@ -231,15 +226,14 @@ export async function fetchScalarData(overlayType, token, range = [0, 100], onEm
         const extractedRef = extractRefTimeFromJson(gribJson);
         if (extractedRef && state.currentTime === 'current') state.refTime = extractedRef;
 
-        if (!isCached) {
-            setProgress(token, {
-                active: true,
-                phase: 'building',
-                label,
-                percent: Math.min(95, range[1] + 10),
-                detail: '스칼라 텍스처 생성 중'
-            });
-        }
+        updateProgress(token, {
+            active: true,
+            phase: 'building',
+            label,
+            percent: Math.min(95, range[1] + 10),
+            detail: '스칼라 텍스처 생성 중'
+        });
+
 
         state.scalarTextureData = buildScalarTexturePayload(gribJson, overlayType);
     } catch (err) {
@@ -247,6 +241,6 @@ export async function fetchScalarData(overlayType, token, range = [0, 100], onEm
         state.scalarTextureData = null;
         onEmptyScalar?.();
         state.statusMessage = `${SCALAR_PRESETS[overlayType].label} 데이터(${url})를 불러오지 못해 범례만 표시합니다.`;
-        setProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
+        updateProgress(token, { active: false, phase: 'error', label, percent: 100, detail: err.message });
     }
 }

@@ -27,6 +27,8 @@ let currentViewState = null;
 let isIntroTransitioning = false;
 
 let isAutoRotating = APP_CONFIG.autoRotate?.enabled ?? false;
+state.isAutoRotating = isAutoRotating;
+
 let lastFrameTime = null;
 const ROTATE_DEG_PER_SEC = APP_CONFIG.autoRotate?.degPerSecond ?? 1.0;
 
@@ -81,6 +83,7 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
     if (isAutoRotating === nextState) return;
 
     isAutoRotating = nextState;
+    state.isAutoRotating = nextState;
     lastFrameTime = performance.now();
 
     if (!currentViewState) {
@@ -160,7 +163,9 @@ async function applyLayerSwitch(targetDeck, {
     if (resetScalarOnOff && !hasScalar) {
         state.scalarTextureData = null;
         currentScalarLayers = [];
-        setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
+        if(!isAutoRotating){
+            setProgress(token, { active: false, phase: 'idle', percent: 0, detail: '' });
+        }
         renderCombinedLegend();
         ensureAnimationLoop(targetDeck);
         return;
@@ -189,7 +194,7 @@ async function applyLayerSwitch(targetDeck, {
 
 
     const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
-    if (resolvedLabel) {
+    if (resolvedLabel && !isAutoRotating && !state.isTimelinePlaying) {
         await finalizeRender(targetDeck, token, resolvedLabel);
     }
 }
@@ -519,6 +524,9 @@ export function createDeckInstance(config = APP_CONFIG) {
 
 
 let isLoopRunning = false;
+let lastScalarTextureRef = null;
+let lastScalarOverlayType = null;
+let lastScalarGridStep = null;
 
 export function ensureAnimationLoop(targetDeck = deckInstance) {
     if (isLoopRunning || !targetDeck) return;
@@ -541,9 +549,7 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
         const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
         const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
 
-        let lastScalarTextureRef = null;
-        let lastScalarOverlayType = null;
-        let lastScalarGridStep = null;
+
 
         // 스칼라 레이어: 새 데이터가 준비되었을 때만 교체 (매 프레임 new 생성 방지 가능)
         if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {

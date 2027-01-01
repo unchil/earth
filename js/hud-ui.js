@@ -1190,6 +1190,7 @@ export function stopTimelinePlayback() {
         timelineState.timerId = null;
     }
     timelineState.isPlaying = false;
+    state.isTimelinePlaying = false;
     updateBottomTimelineUI();
 }
 
@@ -1296,7 +1297,7 @@ function toggleTimelinePlayback() {
     }
 
     timelineState.isPlaying = true;
-
+    state.isTimelinePlaying = true;
     updateBottomTimelineUI();
 
 
