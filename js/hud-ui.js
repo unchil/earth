@@ -626,10 +626,7 @@ export function renderDataControlPanel(handlers, containerId = APP_CONFIG.contro
             const navId = btn.getAttribute('data-nav-id');
             const offsetHours = Number(btn.getAttribute('data-offset-hours')) || 0;
 
-            // 수동 nav 버튼 조작 시 재생 중지 및 슬라이더 스텝 동기화
-            stopTimelinePlayback();
             syncTimelineStepFromNav(navId, offsetHours);
-
             handleNavRequest(onSelectNav, navId, offsetHours);
 
         });
