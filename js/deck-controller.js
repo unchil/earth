@@ -8,13 +8,13 @@ import { shiftTimeString } from './time-url-utils.js';
 import { getBaseLayers } from './base-layers.js';
 import { ParticleTrailGlobeLayer } from './particle-trail-layer.js';
 import { ScalarGlobeLayer } from './scalar-globe-layer.js';
-import { fetchFlowData, fetchScalarData } from './data-fetcher.js';
+import { fetchFlowData, fetchScalarData, setProgress } from './data-fetcher.js';
 import {
     renderCombinedLegend,
     renderControlPanel,
     renderInspector,
-    setProgress,
-    renderRotateToggle
+    renderRotateToggle,
+    updateActiveTimeUI
 } from './hud-ui.js';
 
 let baseLayers = [];
@@ -187,11 +187,11 @@ async function applyLayerSwitch(targetDeck, {
         if (token !== state.sessionToken) return;
     }
 
-    if (renderPanelAfterFetch) renderControlPanel(handlers);
+    if (renderPanelAfterFetch) updateActiveTimeUI();
+
     renderCombinedLegend();
     renderInspector();
     ensureAnimationLoop(targetDeck);
-
 
     const resolvedLabel = typeof label === 'function' ? label(hasScalar) : label;
     if (resolvedLabel && !state.isAutoRotating && !state.isTimelinePlaying) {

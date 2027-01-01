@@ -18,6 +18,7 @@ export const state = {
     statusMessage: '',
     isAutoRotating: false,
     isTimelinePlaying: false,
+    presetStatusTimerId: null,
     progress: {
         active: false,
         phase: 'idle',

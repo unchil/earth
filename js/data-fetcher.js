@@ -7,17 +7,33 @@ import {
     state
 } from './app-state.js';
 import { buildUrlWithLevel, buildUrlWithTime, extractRefTimeFromJson } from './time-url-utils.js';
-import { setProgress, updateActiveTimeUI } from './hud-ui.js';
+import {  updateActiveTimeUI, renderStatusNotice, showStatusNotice } from './hud-ui.js';
 import {
     buildScalarTexturePayload,
     buildWindTexturePayload,
     resolveFlowType
 } from './flow-config.js';
 
+
+export function setProgress(token, patch) {
+    if (token !== undefined && token !== state.sessionToken) return;
+    state.progress = { ...state.progress, ...patch };
+    renderStatusNotice();
+}
+
 // isAutoRotating이 true일 때는 setProgress 호출을 무시하는 래퍼 함수
 function updateProgress(token, payload) {
-    if (state.isAutoRotating || state.isTimelinePlaying) return;
-    setProgress(token, payload);
+    if ( state.isAutoRotating || state.isTimelinePlaying){
+        if(payload.phase == 'error'){
+            showStatusNotice(state.statusMessage, 1);
+            return;
+        }else{
+            return;
+        }
+    }else{
+        setProgress(token, payload);
+        return;
+    }
 }
 
 export function getEffectiveFlowUrl(flowType) {

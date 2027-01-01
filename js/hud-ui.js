@@ -18,7 +18,6 @@ import {
 
 import { setAutoRotate } from './deck-controller.js';
 
-let presetStatusTimerId = null;
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
@@ -79,10 +78,10 @@ function getTimelineBounds(flowType = state.flowType) {
 /**
  * 프리셋 관련 상태 메시지를 표시하고 지정된 초(seconds) 뒤에 제거
  */
-export function showPresetStatusNotice(message, seconds = 3, containerId = APP_CONFIG.controlsId) {
-    if (presetStatusTimerId !== null) {
-        clearTimeout(presetStatusTimerId);
-        presetStatusTimerId = null;
+export function showStatusNotice(message, seconds = 3, containerId = APP_CONFIG.controlsId) {
+    if (state.presetStatusTimerId !== null) {
+        clearTimeout(state.presetStatusTimerId);
+        state.presetStatusTimerId = null;
     }
 
     state.statusMessage = message;
@@ -91,8 +90,8 @@ export function showPresetStatusNotice(message, seconds = 3, containerId = APP_C
     if (!message || !Number.isFinite(seconds) || seconds <= 0) return;
 
     const expectedMessage = message;
-    presetStatusTimerId = setTimeout(() => {
-        presetStatusTimerId = null;
+    state.presetStatusTimerId = setTimeout(() => {
+        state.presetStatusTimerId = null;
         // 그 사이에 다른 메시지로 바뀌었으면 덮어쓰지 않음
         if (state.statusMessage === expectedMessage) {
             state.statusMessage = '';
@@ -353,12 +352,6 @@ function buildProgressHtml() {
  */
 export function renderProgress(containerId = APP_CONFIG.controlsId) {
     renderStatusNotice(containerId);
-}
-
-export function setProgress(token, patch) {
-    if (token !== undefined && token !== state.sessionToken) return;
-    state.progress = { ...state.progress, ...patch };
-    renderStatusNotice();
 }
 
 
@@ -705,7 +698,7 @@ function defaultPreset(handlers, containerId = 'particle-controls') {
         renderParticleControlPanel(handlers, containerId);
     }
 
-    showPresetStatusNotice('파티클 설정을 초기값으로 리셋했습니다.');
+    showStatusNotice('파티클 설정을 초기값으로 리셋했습니다.');
 }
 
 
@@ -885,7 +878,7 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         const refreshedSelect = el.querySelector('#particle-preset-select');
         if (refreshedSelect) refreshedSelect.value = selectedName;
 
-        showPresetStatusNotice(`프리셋 '${selectedName}' 적용 완료`);
+        showStatusNotice(`프리셋 '${selectedName}' 적용 완료`);
 
     });
 
@@ -903,7 +896,7 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
         const refreshedSelect = el.querySelector('#particle-preset-select');
         if (refreshedSelect) refreshedSelect.value = name;
 
-        showPresetStatusNotice(`프리셋 '${name}' 저장 완료`);
+        showStatusNotice(`프리셋 '${name}' 저장 완료`);
 
         presetSelect.value = name;
         selectedParticlePresetName = name;
@@ -915,7 +908,7 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
     deleteBtn?.addEventListener('click', () => {
         const selectedName = presetSelect?.value;
         if (!selectedName) {
-            showPresetStatusNotice( '삭제할 프리셋을 먼저 선택하세요.');
+            showStatusNotice( '삭제할 프리셋을 먼저 선택하세요.');
             return;
         }
 
@@ -929,7 +922,7 @@ export function renderParticleControlPanel(handlers, containerId = 'particle-con
 
         renderParticleControlPanel(handlers, containerId);
 
-        showPresetStatusNotice(`프리셋 '${selectedName}' 삭제 완료`);
+        showStatusNotice(`프리셋 '${selectedName}' 삭제 완료`);
 
         return;
     });
@@ -1144,10 +1137,6 @@ export function renderInspector(containerId = APP_CONFIG.inspectorId, options = 
 
 
 
-
-
-
-
 function getStepHoursForCurrentFlow() {
     return state.flowType === 'flux' ? 6 : 3;
 }
@@ -1194,60 +1183,18 @@ export function stopTimelinePlayback() {
     updateBottomTimelineUI();
 }
 
-/**
- * 데이터 로드 실패 시 예외 처리 (재생 중단, 에러 표시, 슬라이더 롤백)
- */
-function handleTimelineLoadError(err) {
-    console.error('[Timeline] 데이터 로드 실패:', err);
-
-    stopTimelinePlayback();
-
-    // 직전 정상 위치로 롤백
-    timelineState.step = timelineState.lastValidStep;
-    updateBottomTimelineUI();
-
-    const errMsg = err?.message ? `데이터 로드 실패: ${err.message}` : '데이터를 불러오지 못했습니다. 이전 시점으로 되돌립니다.';
-    state.statusMessage = errMsg;
-    state.progress = {
-        ...state.progress,
-        active: false,
-        phase: 'error',
-        label: 'Load Error',
-        detail: errMsg
-    };
-    renderStatusNotice();
-}
 
 /**
  * onSelectNav 호출 래퍼 (동기/비동기 에러 및 중복 요청 방지)
  */
-async function handleNavRequest(onSelectNav, navId, offsetHours, rollbackOnFail = true) {
+async function handleNavRequest(onSelectNav, navId, offsetHours) {
     if (typeof onSelectNav !== 'function') return false;
     if (timelineState.isLoading) return false;
-
-    const prevStep = timelineState.lastValidStep;
     timelineState.isLoading = true;
-
-    try {
-        const result = await onSelectNav(navId, offsetHours);
-
-        // 상위 로더가 false를 반환하거나 error phase를 세팅한 경우도 실패로 간주
-        if (result === false || state.progress?.phase === 'error') {
-            throw new Error(state.statusMessage || '요청한 시간대의 데이터가 없습니다.');
-        }
-
-        timelineState.lastValidStep = timelineState.step;
-        return true;
-    } catch (err) {
-        if (rollbackOnFail) {
-            timelineState.lastValidStep = prevStep;
-        }
-        handleTimelineLoadError(err);
-        return false;
-    } finally {
-        timelineState.isLoading = false;
-        updateBottomTimelineUI();
-    }
+    await onSelectNav(navId, offsetHours);
+    timelineState.lastValidStep = timelineState.step;
+    timelineState.isLoading = false;
+    updateBottomTimelineUI();
 }
 
 /**
@@ -1268,9 +1215,7 @@ async function moveTimelineToStep(nextStep) {
     timelineState.step = clamped;
     updateBottomTimelineUI();
 
-    const ok = await handleNavRequest(timelineState.lastOnSelectNav, navId, offsetHours, true);
-    if (!ok) return;
-
+    await handleNavRequest(timelineState.lastOnSelectNav, navId, offsetHours);
 
     // 끝에 도달하면 자동 재생 종료
     const { max } = getTimelineBounds();
