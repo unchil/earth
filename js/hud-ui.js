@@ -1043,22 +1043,6 @@ export function renderRotateToggle({ isRotating = false, onToggle } = {}) {
             id="btn-rotate-toggle"
             class="ctrl-panel-header ${isRotating ? 'is-active' : ''}"
             aria-pressed="${isRotating}"
-            style="
-                display: flex;
-                align-items: center;
-                gap: 6px;
-                padding: 6px 16px;
-                border-radius: 999px;
-                border: 1px solid ${isRotating ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.2)'};
-                background: ${isRotating ? 'rgba(14, 165, 233, 0.25)' : 'rgba(15, 23, 42, 0.72)'};
-                backdrop-filter: blur(8px);
-                color: #f8fafc;
-                font-size: 13px;
-                font-weight: 600;
-                cursor: pointer;
-                transition: all 0.2s ease;
-                box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-            "
         >
             <span aria-hidden="true">${isRotating ?  '⏸' : '▶'}</span>
             <span>${isRotating ? 'Stop' : 'Rotation' }</span>
@@ -1304,12 +1288,9 @@ function updateBottomTimelineUI() {
         playBtn.disabled = disabled;
         playBtn.setAttribute('aria-pressed', String(timelineState.isPlaying));
         playBtn.setAttribute('aria-label', timelineState.isPlaying ? 'Pause' : 'Play');
-        playBtn.style.borderColor = timelineState.isPlaying ? 'rgba(56, 189, 248, 0.7)' : 'rgba(255, 255, 255, 0.22)';
-        playBtn.style.background = timelineState.isPlaying ? 'rgba(14, 165, 233, 0.28)' : 'rgba(15, 23, 42, 0.78)';
-        playBtn.style.cursor = disabled ? 'not-allowed' : 'pointer';
+        playBtn.classList.toggle('is-active', timelineState.isPlaying);
         playBtn.innerHTML = `<span aria-hidden="true">${timelineState.isPlaying ? '⏸' : '▶'}</span>`;
     }
-
 
     if (slider) {
         const { min, max } = getTimelineBounds();
@@ -1394,21 +1375,6 @@ export function renderBottomTimeline({ onSelectNav, playIntervalMs } = {}) {
                 id="btn-timeline-play"
                 aria-pressed="false"
                 aria-label="Play"
-                style="
-                    width: 34px;
-                    height: 34px;
-                    border-radius: 50%;
-                    border: 1px solid rgba(255, 255, 255, 0.22);
-                    background: rgba(15, 23, 42, 0.78);
-                    color: #f8fafc;
-                    font-size: 13px;
-                    display: flex;
-                    align-items: center;
-                    justify-content: center;
-                    cursor: pointer;
-                    flex-shrink: 0;
-                    transition: all 0.2s ease;
-                "
             ><span aria-hidden="true">▶</span></button>
             <div style="display:flex; flex-direction:column; gap:4px; min-width:260px;">
                 <div style="display:flex; justify-content:space-between; align-items:center; font-size:11px; color:#cbd5e1;">
