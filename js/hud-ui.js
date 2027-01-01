@@ -1153,8 +1153,7 @@ export function stopTimelinePlayback() {
     const { max } = getTimelineBounds();
 
     if (timelineState.step >= max) {
-        state.statusMessage = `최대 시점(+${max} 스텝)에 도달했습니다.`;
-        renderStatusNotice();
+        showStatusNotice( `최대 시점(+${max} 스텝)에 도달했습니다.`);
     }
 
     if (timelineState.timerId !== null) {
