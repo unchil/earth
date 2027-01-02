@@ -123,3 +123,28 @@ export function formatLatLon(lon, lat) {
     const lon180 = normalizeLon180(lon);
     return `${Math.abs(lat).toFixed(2)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon180).toFixed(2)}° ${lon180 >= 0 ? 'E' : 'W'}`;
 }
+
+export function formatNavTimeText(rawTime, tzMode = 'utc') {
+    if (!rawTime || rawTime === 'current') return 'current';
+
+    const match = String(rawTime).match(/^(\d{10})(.*)$/);
+    if (!match) return String(rawTime);
+
+    const [, ymdh, suffix] = match;
+    const date = parseRefTimeToDate(ymdh);
+    if (!date || Number.isNaN(date.getTime())) return String(rawTime);
+
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const isLocal = tzMode === 'local';
+    const year = isLocal ? date.getFullYear() : date.getUTCFullYear();
+    const month = pad2((isLocal ? date.getMonth() : date.getUTCMonth()) + 1);
+    const day = pad2(isLocal ? date.getDate() : date.getUTCDate());
+    const hour = pad2(isLocal ? date.getHours() : date.getUTCHours());
+
+    return `${year}/${month}/${day} ${hour} hour${suffix}`;
+}
+
+export function formatTimeBadgeText(rawTime, tzMode = 'utc') {
+    const tzLabel = tzMode === 'local' ? 'Local' : 'UTC';
+    return `${tzLabel}:${formatNavTimeText(rawTime, tzMode)}`;
+}

@@ -44,3 +44,11 @@ export const FLOW_SLIDER_CONTROLS = [
     { key: 'trailWidth',    label: 'Width (px)', min: 0.5,  max: 6.0,  step: 0.5,  format: (v) => `${v.toFixed(1)}px` },
     { key: 'opacity',       label: 'Opacity',    min: 0.1,  max: 1.0,  step: 0.05, format: (v) => v.toFixed(2) }
 ];
+
+export const DEFAULT_TIMELINE_MIN_STEP = -64;
+export const DEFAULT_TIMELINE_MAX_STEP = 64;
+export const FLUX_TIMELINE_MIN_STEP = -32;
+export const FLUX_TIMELINE_MAX_STEP = 32;
+
+export const PARTICLE_PRESET_COOKIE_NAME = 'earth_particle_presets';
+export const COOKIE_MAX_AGE_DAYS = 7;
