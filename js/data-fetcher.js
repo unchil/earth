@@ -30,7 +30,7 @@ export function setProgress(token, patch) {
 function updateProgress(token, payload) {
     if (isBackgroundPlayback()) {
         if (payload?.phase === 'error') {
-            showStatusNotice(state.statusMessage, 1);
+            showStatusNotice(payload.detail, 1);
         }
         return;
     }
@@ -107,7 +107,7 @@ function wrapWithCompressedProgress(body, onCompressedChunk) {
 
 async function downloadAndParseJson(url, token, label, rangeStart, rangeEnd) {
     const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`HTTP Status:${res.status}`);
     if (!res.body) return null;
 
     const totalBytes = Number(res.headers.get('content-length')) || 0;
@@ -146,9 +146,13 @@ async function downloadAndParseJson(url, token, label, rangeStart, rangeEnd) {
 
     const merged = mergeChunks(chunks, decodedByteLength);
     const gribJson = JSON.parse(new TextDecoder().decode(merged));
-    const cacheByteLength = isOctetStream ? (wireBytes || decodedByteLength) : decodedByteLength;
+    const cacheByteLength = isOctetStream ? wireBytes : decodedByteLength;
 
+    if (cacheByteLength <= 0) {
+        throw new Error('Custom Error: 수신된 데이터 크기가 0바이트입니다.');
+    }
     setCachedUrlEntry(url, gribJson, cacheByteLength);
+
     return {data: gribJson, byteLength: cacheByteLength};
 }
 
@@ -213,13 +217,13 @@ function syncRefTimeIfCurrent(gribJson) {
 function handleFetchError(err, token, label, presetLabel, url, onEmpty) {
     if (token !== state.sessionToken) return;
     onEmpty?.();
-    state.statusMessage = `${presetLabel} 데이터(${url})를 불러오지 못해 범례만 표시 중입니다.`;
+    state.statusMessage = `${presetLabel}:데이터(${url})를 불러오지 못해 범례만 표시 중입니다.`;
     updateProgress(token, {
         active: false,
         phase: 'error',
         label,
         percent: 100,
-        detail: err.message
+        detail: `${err.message}`
     });
 }
 
