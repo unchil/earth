@@ -1,6 +1,7 @@
 import { APP_CONFIG } from './app-config.js';
 import {  CACHE_TTL_MS } from './constants.js';
 
+
 export const state = {
     flowType: APP_CONFIG.defaultFlowType,
     overlayType: APP_CONFIG.defaultOverlayType,
@@ -13,6 +14,9 @@ export const state = {
     scalarTextureData: null,
     clickedCoord: null,
     zoom: APP_CONFIG.initialViewState.zoom,
+    currentViewState: null,
+    hasPlayedIntroZoom: false,
+    isIntroTransitioning: false,
     rafId: null,
     sessionToken: 0,
     statusMessage: '',

@@ -21,29 +21,24 @@ let baseLayers = [];
 let currentFlowLayers = [];
 let currentScalarLayers = [];
 let deckInstance = null;
-let hasPlayedIntroZoom = false;
-
-let currentViewState = null;
-let isIntroTransitioning = false;
-
 let lastFrameTime = null;
-const ROTATE_DEG_PER_SEC = APP_CONFIG.autoRotate?.degPerSecond ?? 1.0;
-
 let introTimerId = null;
 
-let isLoopRunning = false;
-let lastScalarTextureRef = null;
-let lastScalarOverlayType = null;
-let lastScalarGridStep = null;
+const scalarLayerCache = {
+    textureRef: null,
+    overlayType: null,
+    gridStep: null
+};
 
 
+const ROTATE_DEG_PER_SEC = APP_CONFIG.autoRotate?.degPerSecond ?? 1.0;
 
 export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     const intro = config.introZoom;
-    if (!intro?.enabled || hasPlayedIntroZoom || !targetDeck) return;
+    if (!intro?.enabled || state.hasPlayedIntroZoom || !targetDeck) return;
 
-    hasPlayedIntroZoom = true;
-    isIntroTransitioning = true;
+    state.hasPlayedIntroZoom = true;
+    state.isIntroTransitioning = true;
 
     const base = config.initialViewState;
     const targetLongitude = intro.targetLongitude ?? base.longitude;
@@ -69,10 +64,10 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
 
     introTimerId = window.setTimeout(() => {
         introTimerId = null;
-        isIntroTransitioning = false;
+        state.isIntroTransitioning = false;
         lastFrameTime = performance.now();
-        currentViewState = {
-            ...(currentViewState || base),
+        state.currentViewState = {
+            ...(state.currentViewState || base),
             longitude: targetLongitude,
             latitude: targetLatitude,
             zoom: targetZoom
@@ -80,21 +75,19 @@ export function playIntroZoom(targetDeck = deckInstance, config = APP_CONFIG) {
     }, durationMs + 150);
 }
 
-// 1) 자전 상태를 명시적으로 제어하는 내부 함수 (무한 루프 방지용)
 export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
     const nextState = Boolean(nextRotating);
     if (state.isAutoRotating === nextState) return;
 
     state.isAutoRotating = nextState;
-
     lastFrameTime = performance.now();
 
-    if (!currentViewState) {
-        currentViewState = { ...APP_CONFIG.initialViewState };
+    if (!state.currentViewState) {
+        state.currentViewState = { ...APP_CONFIG.initialViewState };
     }
 
     if (!nextState && targetDeck) {
-        const base = currentViewState || APP_CONFIG.initialViewState;
+        const base = state.currentViewState || APP_CONFIG.initialViewState;
         const resetViewState = {
             longitude: normalizeLongitude(base.longitude ?? APP_CONFIG.initialViewState.longitude),
             latitude: base.latitude ?? APP_CONFIG.initialViewState.latitude,
@@ -104,7 +97,7 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
             transitionDuration: 0
         };
 
-        currentViewState = { ...resetViewState };
+        state.currentViewState = { ...resetViewState };
         targetDeck.setProps({
             viewState: undefined,
             initialViewState: resetViewState,
@@ -112,7 +105,6 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
         });
     }
 
-    // UI 버튼 갱신 (상태 변경 후 렌더링)
     renderRotateToggle({
         isRotating: nextState,
         onToggle: () => toggleAutoRotate(targetDeck)
@@ -120,8 +112,6 @@ export function setAutoRotate(nextRotating, targetDeck = deckInstance) {
 }
 
 
-
-// 2) 기존 toggleAutoRotate: 타임라인 재생과 연동
 export function toggleAutoRotate(targetDeck = deckInstance) {
     const nextRotating = !state.isAutoRotating;
     setAutoRotate(nextRotating, targetDeck);
@@ -301,10 +291,11 @@ export async function switchScalarOverlay(targetDeck, nextOverlayType) {
 
 
 /*
-현재 카메라 줌(state.zoom)에 맞춰 스칼라 레이어(ScalarGlobeLayer)의 위·경도 격자 간격(단위: 도, °)을 동적으로 결정하는 LOD(Level of Detail) 계산 코드
+현재 카메라 줌(state.zoom)에 맞춰 스칼라 레이어(ScalarGlobeLayer)의 위·경도 격자 간격(단위: 도, °)을 동적으로 결정하는
+LOD(Level of Detail) 계산 코드
 사용자가 휠로 확대/축소하면 다음 프레임부터 레이어 간격이 갱신
-
 state.zoom 조건,반환 gridStep,역할 및 시각적 트레이드오프
+
 zoom >= 6,0.25,매우 근접 확대. 가장 촘촘한 격자로 기온·습도 등 경계를 세밀하게 표현
 zoom >= 4,0.5,지역/국가 단위 확대. 중간 해상도
 zoom >= 2.5,1.0,대륙/해역 수준. 기본적인 디테일 유지
@@ -385,7 +376,8 @@ export function syncDeckLayers(targetDeck = deckInstance, nextBaseLayers = null)
     });
 }
 
-// deck-controller.js: handleSelectParticleCount에서 불필요한 token 증가 대신 기존 루프가 최신 preset.particleCount를 읽게 할지 결정
+
+// handleSelectParticleCount에서 불필요한 token 증가 대신 기존 루프가 최신 preset.particleCount를 읽게 할지 결정
 function handleSelectParticleCount(targetDeck, nextCount) {
     const preset = FLOW_PRESETS[state.flowType];
     if (!preset || preset.particleCount === nextCount) return;
@@ -394,8 +386,6 @@ function handleSelectParticleCount(targetDeck, nextCount) {
     renderControlPanel(getControlHandlers(targetDeck));
     syncDeckLayers(targetDeck);
 }
-
-
 
 function handleSelectTrailSegments(targetDeck, nextSegments) {
     const preset = FLOW_PRESETS[state.flowType];
@@ -430,8 +420,6 @@ function normalizeLongitude(lon) {
 }
 
 
-
-// 1. 공통 초기화 함수 추가 및 export
 export function clearClickedPoint(targetDeck = deckInstance) {
     if (!state.clickedCoord) return;
     state.clickedCoord = null;
@@ -457,9 +445,9 @@ export function createDeckInstance(config = APP_CONFIG) {
             : config.initialViewState.zoom
     };
 
-    currentViewState = { ...startViewState };
+    state.currentViewState = { ...startViewState };
 
-    // createDeckInstance 내부 입력 리스너 (stopIdleDrift 제거)
+
     const containerEl = document.getElementById(config.containerId);
     const onUserInputStart = () => {
         lastFrameTime = performance.now();
@@ -475,12 +463,11 @@ export function createDeckInstance(config = APP_CONFIG) {
         layers: getBaseLayers(),
         parameters: { clearColor: [0, 0, 0, 0] },
 
-        // 추가: 사용자 드래그/줌 변경 사항을 currentViewState에 동기화
         onViewStateChange: ({ viewState }) => {
             if (Number.isFinite(viewState?.zoom)) {
                 state.zoom = viewState.zoom;
             }
-            currentViewState = { ...viewState };
+            state.currentViewState = { ...viewState };
             return viewState;
         },
 
@@ -522,19 +509,22 @@ export function createDeckInstance(config = APP_CONFIG) {
     return deckInstance;
 }
 
-
+export function stopAnimationLoop() {
+    if (state.rafId !== null) {
+        cancelAnimationFrame(state.rafId);
+        state.rafId = null;
+    }
+}
 
 export function ensureAnimationLoop(targetDeck = deckInstance) {
-    if (isLoopRunning || !targetDeck) return;
-    isLoopRunning = true;
+    if (state.rafId !== null || !targetDeck) return;
 
     const startTime = performance.now();
     lastFrameTime = startTime;
 
     function renderFrame(now) {
-        if (!isLoopRunning) return;
+        if (state.rafId === null) return;
 
-        // 프레임 드롭이 생겨도 자연스럽게 이어지도록 delta 계산
         const rawDt = (now - (lastFrameTime ?? now)) * 0.001;
         const dtSec = Math.min(Math.max(rawDt, 0), 0.1);
         lastFrameTime = now;
@@ -545,16 +535,13 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
         const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
         const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
 
-
-
-        // 스칼라 레이어: 새 데이터가 준비되었을 때만 교체 (매 프레임 new 생성 방지 가능)
         if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {
             const gridStep = getScalarGridStep(state.zoom);
 
             const needsRebuild =
-                lastScalarTextureRef !== state.scalarTextureData ||
-                lastScalarOverlayType !== state.overlayType ||
-                lastScalarGridStep !== gridStep;
+                scalarLayerCache.textureRef !== state.scalarTextureData ||
+                scalarLayerCache.overlayType !== state.overlayType ||
+                scalarLayerCache.gridStep !== gridStep;
 
             if (needsRebuild) {
                 currentScalarLayers = [
@@ -566,17 +553,15 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
                         latStep: gridStep
                     })
                 ];
-                lastScalarTextureRef = state.scalarTextureData;
-                lastScalarOverlayType = state.overlayType;
-                lastScalarGridStep = gridStep;
+                scalarLayerCache.textureRef = state.scalarTextureData;
+                scalarLayerCache.overlayType = state.overlayType;
+                scalarLayerCache.gridStep = gridStep;
             }
-
         } else {
             currentScalarLayers = [];
-            lastScalarTextureRef = null;
+            scalarLayerCache.textureRef = null;
         }
 
-        // 플로우 레이어: 이전 데이터가 있다면 새 데이터 로딩 중에도 유지
         if (state.windTextureData && preset) {
             currentFlowLayers = [
                 new ParticleTrailGlobeLayer({
@@ -607,13 +592,13 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
             })
         };
 
-        if (state.isAutoRotating && !isIntroTransitioning && currentViewState) {
-            currentViewState = {
-                ...currentViewState,
-                longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
+        if (state.isAutoRotating && !state.isIntroTransitioning && state.currentViewState) {
+            state.currentViewState = {
+                ...state.currentViewState,
+                longitude: normalizeLongitude(state.currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
                 transitionDuration: 0
             };
-            nextProps.viewState = currentViewState;
+            nextProps.viewState = state.currentViewState;
         }
 
         targetDeck.setProps(nextProps);
@@ -623,91 +608,6 @@ export function ensureAnimationLoop(targetDeck = deckInstance) {
     state.rafId = requestAnimationFrame(renderFrame);
 }
 
-let isAnimationLoopStarted = false;
-
-function startAnimationLoop(targetDeck = deckInstance) {
-    if (!targetDeck) return;
-    if (isAnimationLoopStarted) return;
-
-    if (state.rafId !== null) {
-        cancelAnimationFrame(state.rafId);
-        state.rafId = null;
-    }
-
-    isAnimationLoopStarted = true;
-    const startTime = performance.now();
-    lastFrameTime = startTime;
-
-    function renderFrame(now) {
-        const dtSec = lastFrameTime ? Math.min((now - lastFrameTime) * 0.001, 0.1) : 0;
-        lastFrameTime = now;
-
-        const elapsedSec = (now - startTime) * 0.001;
-        const flowType = state.flowType;
-        const preset = FLOW_PRESETS[flowType];
-        const activeBase = baseLayers.length ? baseLayers : getBaseLayers();
-        const allowedKeys = FLOW_SCALAR_MAP[flowType] || ['off'];
-
-        currentScalarLayers = [];
-        if (state.overlayType !== 'off' && allowedKeys.includes(state.overlayType) && state.scalarTextureData) {
-            const gridStep = getScalarGridStep(state.zoom);
-            currentScalarLayers = [
-                new ScalarGlobeLayer({
-                    id: 'scalar-globe-layer',
-                    overlayType: state.overlayType,
-                    scalarTextureData: state.scalarTextureData,
-                    lonStep: gridStep,
-                    latStep: gridStep
-                })
-            ];
-        }
-
-        currentFlowLayers = [];
-        if (state.windTextureData && preset) {
-            currentFlowLayers = [
-                new ParticleTrailGlobeLayer({
-                    id: 'particle-trail-globe-layer',
-                    flowType,
-                    windTextureData: state.windTextureData,
-                    particleCount: preset.particleCount,
-                    trailSegments: preset.trailSegments,
-                    time: elapsedSec,
-                    speedFactor: preset.speedFactor,
-                    trailStep: preset.trailStep,
-                    cycleDuration: preset.cycleDuration,
-                    trailWidth: preset.trailWidth,
-                    opacity: preset.opacity,
-                    speedThresholds: preset.speedThresholds,
-                    alphaRange: preset.alphaRange,
-                    minDiscardAlpha: preset.minDiscardAlpha
-                })
-            ];
-        }
-
-        const nextProps = {
-            layers: buildLayers({
-                base: activeBase,
-                flow: currentFlowLayers,
-                scalar: currentScalarLayers,
-                marker: buildClickMarkerLayers(state.clickedCoord)
-            })
-        };
-
-        if (state.isAutoRotating && !isIntroTransitioning && currentViewState) {
-            currentViewState = {
-                ...currentViewState,
-                longitude: normalizeLongitude(currentViewState.longitude - dtSec * ROTATE_DEG_PER_SEC),
-                transitionDuration: 0
-            };
-            nextProps.viewState = currentViewState;
-        }
-
-        targetDeck.setProps(nextProps);
-        state.rafId = requestAnimationFrame(renderFrame);
-    }
-
-    state.rafId = requestAnimationFrame(renderFrame);
-}
 
 async function finalizeRender(targetDeck, token, label) {
     setProgress(token, { active: true, phase: 'rendering', label, percent: 98, detail: '구면 레이어 렌더링 중' });

@@ -1354,7 +1354,7 @@ function updateBottomTimelineUI() {
     if (timeBadge) {
         if (disabled) {
             const tzLabel = navTimeZoneMode === 'local' ? 'Local' : 'UTC';
-            const targetTime = (state.refTime || anchor);
+            const targetTime = state.refTime ;
             tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode)
             timeBadge.textContent =  tzLabel + ":" + formatNavTimeText(targetTime, navTimeZoneMode) ;
         } else {
