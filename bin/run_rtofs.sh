@@ -28,9 +28,9 @@ echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 시작 (python=${PYTHON_B
 "${PYTHON_BIN}" "${BIN_DIR}/RtofsCollector.py"
 
 echo "[$(date '+%Y-%m-%d %H:%M:%S')] RtofsCollector.py 정상 종료 -> 병렬 디코딩/변환 시작"
-"${PYTHON_BIN}" "${BIN_DIR}/RtofsDiagToGribJson.py" &
+"${PYTHON_BIN}" "${BIN_DIR}/RtofsToGribJson.py --mode diag" &
 PID_DIAG=$!
-"${PYTHON_BIN}" "${BIN_DIR}/RtofsProgToGribJson.py" &
+"${PYTHON_BIN}" "${BIN_DIR}/RtofsToGribJson.py --mode prog" &
 PID_PROG=$!
 
 

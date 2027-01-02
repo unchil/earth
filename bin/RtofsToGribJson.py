@@ -19,13 +19,26 @@ from shapely.geometry import box
 import xarray as xr
 import xesmf as xe
 
-MODE = "diag"
-DEFAULT_WEIGHTS_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_weights.nc"
-DEFAULT_MASK_PATH = f"/Library/WebServer/Documents/data/rtofs/{MODE}_ocean_mask.npy"
 DEFAULT_OCEAN_PATH = "/Users/unchil/AndroidStudioProjects/earth/data/earth_geojson/ne_50m_ocean.geojson"
-DEFAULT_DOWNLOAD_DIR = f"/Library/WebServer/Documents/data/download/{MODE}"
 DEFAULT_OUTPUT_DIR = "/Library/WebServer/Documents/data/rtofs"
 DEFAULT_DB_PATH = "/Users/unchil/AndroidStudioProjects/OceanWaterInfo/oceanwater.sqlite"
+
+MODE_CONFIG: Dict[str, Dict] = {
+    "diag": {
+        "mask_source_var": "ssh",
+        "currents_source_vars": ("u_barotropic_velocity", "v_barotropic_velocity"),
+        "default_weights_path": "/Library/WebServer/Documents/data/rtofs/diag_weights.nc",
+        "default_mask_path": "/Library/WebServer/Documents/data/rtofs/diag_ocean_mask.npy",
+        "default_download_dir": "/Library/WebServer/Documents/data/download/diag",
+    },
+    "prog": {
+        "mask_source_var": "sst",
+        "currents_source_vars": ("u_velocity", "v_velocity"),
+        "default_weights_path": "/Library/WebServer/Documents/data/rtofs/prog_weights.nc",
+        "default_mask_path": "/Library/WebServer/Documents/data/rtofs/prog_ocean_mask.npy",
+        "default_download_dir": "/Library/WebServer/Documents/data/download/prog",
+    },
+}
 
 GRADE_VALUES = {
     "A": 0.0625,
@@ -46,9 +59,6 @@ DEFAULT_COASTAL_BUFFER_CELLS = 0
 DEFAULT_SCALAR_ROUND_DIGITS = 1
 DEFAULT_CURRENTS_ROUND_DIGITS = 2
 
-MASK_SOURCE_VAR = "ssh"
-CURRENTS_SOURCE_VARS = ("u_barotropic_velocity", "v_barotropic_velocity")
-
 
 @dataclass
 class GridContext:
@@ -63,10 +73,6 @@ class GridContext:
     ocean_mask: np.ndarray
     dilated_mask: np.ndarray
     regridder: xe.Regridder
-
-
-batch_data: List[Tuple] = []
-current_data: List[Tuple] = []
 
 
 def smooth_ocean_grid(grid: np.ndarray, mask: np.ndarray, sigma: float) -> np.ndarray:
@@ -102,10 +108,11 @@ def make_valid_safe(geom, grid_size: Optional[float] = None):
 
 def resolve_grade_for_output_type(
         output_type: str,
+        mode: str,
         currents_grade: str = DEFAULT_CURRENTS_GRADE,
         scalar_grade: str = DEFAULT_SCALAR_GRADE,
 ) -> str:
-    if output_type == f"{MODE}_currents":
+    if output_type == f"{mode}_currents":
         return currents_grade
     return scalar_grade
 
@@ -215,8 +222,9 @@ def get_or_create_grid_context(
         grade: str,
         ocean_360,
         first_nc_file: Path,
-        base_weights_path: str = DEFAULT_WEIGHTS_PATH,
-        base_mask_path: str = DEFAULT_MASK_PATH,
+        mask_source_var: str,
+        base_weights_path: str,
+        base_mask_path: str,
         rebuild: str = "Y",
         regrid_method: str = "nearest_s2d",
         coastal_buffer_cells: int = DEFAULT_COASTAL_BUFFER_CELLS,
@@ -245,9 +253,9 @@ def get_or_create_grid_context(
     with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
         lon_2d = ds["Longitude"].compute().values % 360.0
         lat_2d = ds["Latitude"].compute().values
-        mask_var = MASK_SOURCE_VAR if MASK_SOURCE_VAR in ds else next(iter(ds.data_vars))
-        ssh_2d = ds[mask_var].isel(MT=0).squeeze().compute().values
-        src_mask = np.isfinite(ssh_2d) & np.isfinite(lon_2d) & np.isfinite(lat_2d)
+        mask_var = mask_source_var if mask_source_var in ds else next(iter(ds.data_vars))
+        src_2d = ds[mask_var].isel(MT=0).squeeze().compute().values
+        src_mask = np.isfinite(src_2d) & np.isfinite(lon_2d) & np.isfinite(lat_2d)
 
         ds_in_grid = xr.Dataset(
             coords={
@@ -268,27 +276,7 @@ def get_or_create_grid_context(
             "mask": (["lat", "lon"], ocean_mask.astype(np.int8)),
         },
     )
-    """
-    # 전역 경도를 감싸는 격자라면 periodic=True
-    # method="bilinear" 일때
-    # ignore_degenerate=True : 퇴화 격자 오류(rc = 506 등): 격자 셀이 찌그러져 실패할 때 우회
-    # skipna와 na_thres는 xe.Regridder 객체를 생성할 때가 아니라, 실제 데이터를 넣고 실행(호출)할 때 전달
-    # skipna=True : 주변 4개 점 중 NaN인 점은 계산에서 제외하고, 유효한(정상) 점들의 가중치만 다시 정규화(합이 1이 되도록 비율 조정)하여 평균을 냅니다.
-    # na_thres (결측 임계치, 0.0 ~ 1.0) : skipna=True를 켰을 때, "주변에 NaN이 어느 정도 비율까지 있을 때만 유효한 값으로 인정할 것인가?"를 결정하는 기준선
 
-    # 참고 (정적 마스크와의 차이):
-    만약 육지/해양 마스크가 시간에 따라 변하지 않고 고정되어 있다면, ds_in['mask']와 ds_out['mask']를 미리 정의해서 
-    xe.Regridder 생성 시 넘겨주는 것이 가장 정확합니다. 
-    반대로 시간에 따라 구름이나 해빙 등으로 NaN 위치가 계속 변하는 데이터라면 위처럼 skipna=True와 na_thres를 사용하는 것이 적합합니다.
-    --------------------------------------------------------------------------------------------------------------------
-    설정 예시	                   | 동작 방식	                                 |       특징 및 용도
-    --------------------------------------------------------------------------------------------------------------------
-    skipna=False  (기본값)       |    주변 4점 중 NaN이 1개라도 있으면 결과는 NaN	 | 가장 보수적. 경계면 데이터 손실이 큼.
-    skipna=True, na_thres=1.0  |    주변 4점 중 NaN이 3개 있어도 남은 1개 값으로 채움  | 데이터 영역을 최대한 넓게 보존 (외삽에 가까운 효과).
-    skipna=True, na_thres=0.5  |    NaN의 가중치 합이 50% 이하일 때만 값을 계산	     | 가장 널리 쓰이는 균형점. 왜곡을 줄이면서 경계 보존.
-    skipna=True, na_thres=0.0  |    NaN 가중치가 0을 초과하면 NaN 처리	         | 사실상 skipna=False와 동일하게 작동.
-    --------------------------------------------------------------------------------------------------------------------
-    """
     if reuse:
         regridder = xe.Regridder(
             ds_in_grid,
@@ -368,9 +356,13 @@ def interpolate_variable_xesmf(
 
 def process_rtofs_file(
         file_info: Tuple[Path, str, int],
+        mode: str,
+        currents_source_vars: Tuple[str, ...],
         grid_contexts: Dict[str, GridContext],
         output_dir: str,
-        conn: Optional[sqlite3.Connection] = None,
+        batch_rows: List[Tuple],
+        current_rows: List[Tuple],
+        use_db: bool = True,
         currents_grade: str = DEFAULT_CURRENTS_GRADE,
         scalar_grade: str = DEFAULT_SCALAR_GRADE,
         coastal_buffer_cells: int = DEFAULT_COASTAL_BUFFER_CELLS,
@@ -378,16 +370,16 @@ def process_rtofs_file(
     generated_files: List[str] = []
     file_path, ref_time, forecast_hour = file_info
 
-    print(f"[{MODE} 파일 처리 시작] file={file_path.name}, ref_time={ref_time}, forecast_hour={forecast_hour}")
+    print(f"[{mode} 파일 처리 시작] file={file_path.name}, ref_time={ref_time}, forecast_hour={forecast_hour}")
 
     with xr.open_dataset(file_path, chunks={"MT": 1}) as ds:
-        diag_variable_specs = [
+        variable_specs = [
             {
                 "name": var,
                 "output_type": (
-                    f"{MODE}_currents"
-                    if var in CURRENTS_SOURCE_VARS
-                    else f"{MODE}_{ds.data_vars[var].attrs.get('standard_name', var)}"
+                    f"{mode}_currents"
+                    if var in currents_source_vars
+                    else f"{mode}_{ds.data_vars[var].attrs.get('standard_name', var)}"
                 ),
                 "parameterName": ds.data_vars[var].attrs.get("standard_name", var),
                 "parameterUnit": ds.data_vars[var].attrs.get("units", "unknown"),
@@ -403,11 +395,8 @@ def process_rtofs_file(
             print(f"[스킵] MT가 비어 있습니다: {file_path}")
             return generated_files
 
-        start_idx = 0
-        end_idx = mt_array.size - 1
-
         grouped_specs: Dict[str, List[Dict]] = {}
-        for spec in diag_variable_specs:
+        for spec in variable_specs:
             if spec["name"] not in ds:
                 print(f"[변수 없음] {file_path.name}: {spec['name']} 스킵")
                 continue
@@ -415,7 +404,7 @@ def process_rtofs_file(
 
         center_name = ds.attrs.get("institution")
 
-        for mt_idx in range(start_idx, end_idx + 1):
+        for mt_idx in range(mt_array.size):
             t0 = time.time()
             time_str = pd.to_datetime(mt_array[mt_idx]).strftime("%Y%m%d%H")
 
@@ -425,9 +414,10 @@ def process_rtofs_file(
             )
 
             for output_type, output_specs in grouped_specs.items():
-                is_scalar = output_type != f"{MODE}_currents"
+                is_scalar = output_type != f"{mode}_currents"
                 grade = resolve_grade_for_output_type(
                     output_type=output_type,
+                    mode=mode,
                     currents_grade=currents_grade,
                     scalar_grade=scalar_grade,
                 )
@@ -446,7 +436,6 @@ def process_rtofs_file(
                             is_scalar=is_scalar,
                             coastal_buffer_cells=coastal_buffer_cells,
                         )
-
                         header = build_header(
                             spec=spec,
                             ref_time=ref_time,
@@ -455,34 +444,32 @@ def process_rtofs_file(
                             center_name=center_name,
                             grid_ctx=grid_ctx,
                         )
-
                         payload.append({"header": header, "data": data})
                     except Exception as error:
                         print(f"[변수 처리 오류] {file_path.name} / {spec['name']}: {error}")
-                    finally:
-                        gc.collect()
 
                 if payload:
                     payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
-                    if conn:
+                    if use_db:
                         payload_gz = sqlite3.Binary(
                             gzip.compress(payload_json.encode("utf-8"), compresslevel=6)
                         )
                         record = (
                             time_str,
-                            MODE,
+                            mode,
                             output_type,
                             "surface",
                             "level",
                             "",
                             payload_gz,
                         )
-                        batch_data.append(record)
+                        batch_rows.append(record)
                         if forecast_hour == 0:
-                            current_data.append(record)
+                            current_rows.append(record)
                     else:
                         output_filename = save_payload_text(
                             output_dir=output_dir,
+                            mode=mode,
                             time_str=time_str,
                             output_type=output_type,
                             payload_json=payload_json,
@@ -490,10 +477,10 @@ def process_rtofs_file(
                         )
                         generated_files.append(output_filename)
 
+                del payload
             print(f"[MT 완료] 소요 시간: {time.time() - t0:.2f}초")
-            gc.collect()
 
-    print(f"[{MODE} 파일 처리 완료] {file_path.name}")
+    print(f"[{mode} 파일 처리 완료] {file_path.name}")
     return generated_files
 
 
@@ -505,6 +492,7 @@ def to_json_data(grid: np.ndarray, round_digits: int = 2) -> List[Optional[float
 
 def save_payload_text(
         output_dir: str,
+        mode: str,
         time_str: str,
         output_type: str,
         payload_json: str,
@@ -517,7 +505,7 @@ def save_payload_text(
         file.write(payload_json)
 
     size_mb = output_path.stat().st_size / 1024 / 1024
-    print(f"[저장 완료] {MODE} / {output_type}: {output_filename} ({size_mb:.2f} MB)")
+    print(f"[저장 완료] {mode} / {output_type}: {output_filename} ({size_mb:.2f} MB)")
     return output_filename
 
 
@@ -548,11 +536,11 @@ def build_header(
     }
 
 
-def get_diag_ref_time(first_diag_file: Path, first_forecast_hour: int) -> str:
-    with xr.open_dataset(first_diag_file, chunks={"MT": 1}) as ds:
+def get_rtofs_ref_time(first_nc_file: Path, first_forecast_hour: int, mode: str) -> str:
+    with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
         mt_array = pd.to_datetime(ds["MT"].compute().values)
         if mt_array.size == 0:
-            raise ValueError(f"기준 {MODE} 파일의 MT가 비어 있습니다: {first_diag_file}")
+            raise ValueError(f"기준 {mode} 파일의 MT가 비어 있습니다: {first_nc_file}")
 
         ref_time = pd.to_datetime(mt_array[0]).strftime("%Y-%m-%dT%H:%M:%S.000Z")
         if first_forecast_hour != 0:
@@ -563,65 +551,73 @@ def get_diag_ref_time(first_diag_file: Path, first_forecast_hour: int) -> str:
     return ref_time
 
 
-def get_first_rtofs_file(files_by_hour: Dict[int, Path]) -> Tuple[int, Path]:
+def get_first_rtofs_file(files_by_hour: Dict[int, Path], mode: str) -> Tuple[int, Path]:
     for forecast_hour, nc_file in files_by_hour.items():
         if nc_file.exists():
             return forecast_hour, nc_file
 
-    raise FileNotFoundError(f"fxxx 순서의 첫 번째 {MODE}.nc 파일을 찾을 수 없습니다.")
+    raise FileNotFoundError(f"fxxx 순서의 첫 번째 {mode}.nc 파일을 찾을 수 없습니다.")
 
 
-def insert_payload(conn: sqlite3.Connection) -> bool:
+def insert_payload(
+        conn: sqlite3.Connection,
+        mode: str,
+        batch_rows: List[Tuple],
+        current_rows: List[Tuple],
+) -> bool:
+    if not batch_rows and not current_rows:
+        return True
+
     cursor = conn.cursor()
-
     try:
-        stmt_batch = """INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
-                            ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json,
-                                                                                          gzip = excluded.gzip
+        stmt_batch = """
+                     INSERT INTO Earth_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                     VALUES (?, ?, ?, ?, ?, ?, ?)
+                         ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                         grib2json = excluded.grib2json,
+                                                                                       gzip = excluded.gzip \
                      """
-        cursor.executemany(stmt_batch, batch_data)
-    except Exception as e:
-        conn.rollback()
-        print(f"Earth_Tbl Insert 중 오류 발생: {e}")
-        return False
-
-    try:
         stmt_current_del = """
                            DELETE FROM Earth_Current_Tbl
                            WHERE mode = :mode
-                             AND type LIKE :type_prefix
+                             AND type <> :type \
                            """
-        stmt_current_del_params = {
-            "mode": MODE,
-            "type_prefix": f"{MODE}%",
-        }
-        cursor.execute(stmt_current_del, stmt_current_del_params)
-    except Exception as e:
-        conn.rollback()
-        print(f"Earth_Current_Tbl Delete 중 오류 발생: {e}")
-        return False
-
-    try:
-        stmt_current = """INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
-                          VALUES (?, ?, ?, ?, ?, ?, ?)
-                              ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
-            grib2json = excluded.grib2json,
-                                                                                            gzip = excluded.gzip
+        stmt_current = """
+                       INSERT INTO Earth_Current_Tbl (forecast_time, mode, type, surface, level, grib2json, gzip)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)
+                           ON CONFLICT(forecast_time, mode, type, surface, level) DO UPDATE SET
+                           grib2json = excluded.grib2json,
+                                                                                         gzip = excluded.gzip \
                        """
-        cursor.executemany(stmt_current, current_data)
+
+        if batch_rows:
+            cursor.executemany(stmt_batch, batch_rows)
+
+        if current_rows:
+            cursor.execute(stmt_current_del, {"mode": mode, "type": f"{mode}_baa"})
+            cursor.executemany(stmt_current, current_rows)
+
+        conn.commit()
+        print(f"batch_rows[{len(batch_rows)}], current_rows[{len(current_rows)}]: 커밋 완료")
+        return True
     except Exception as e:
         conn.rollback()
-        print(f"Earth_Current_Tbl Insert 중 오류 발생: {e}")
+        print(f"데이터 Insert 중 오류 발생: {e}")
         return False
-
-    conn.commit()
-    print(f"batch_data[{len(batch_data)}], current_data[{len(current_data)}]: 데이터가 Insert 되었습니다.")
-    return True
+    finally:
+        cursor.close()
 
 
-def cleanup_downloaded_files(download_dir: str, mode: str = MODE) -> int:
+def delete_source_file(nc_file: Path) -> None:
+    try:
+        if nc_file.exists():
+            nc_file.unlink()
+            print(f"[원본 삭제 완료] {nc_file.name}")
+    except Exception as e:
+        print(f"[원본 삭제 실패] {nc_file.name}: {e}")
+
+
+def cleanup_downloaded_files(download_dir: str, mode: str) -> int:
     download_path = Path(download_dir)
     pattern = f"rtofs_glo_*_f???_{mode}.nc"
     deleted_count = 0
@@ -640,9 +636,9 @@ def cleanup_downloaded_files(download_dir: str, mode: str = MODE) -> int:
     return deleted_count
 
 
-def collect_rtofs_files(download_dir: str) -> Dict[int, Path]:
+def collect_rtofs_files(download_dir: str, mode: str) -> Dict[int, Path]:
     download_path = Path(download_dir)
-    pattern = f"rtofs_glo_*_f???_{MODE}.nc"
+    pattern = f"rtofs_glo_*_f???_{mode}.nc"
     files_by_hour: Dict[int, Path] = {}
 
     for file_path in sorted(download_path.glob(pattern)):
@@ -656,15 +652,23 @@ def collect_rtofs_files(download_dir: str) -> Dict[int, Path]:
 
 def creat_argparse() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Convert RTOFS diag.nc files to GRIB2 JSON with coastal anti-aliasing dilation."
+        description="Convert RTOFS diag/prog .nc files to GRIB2 JSON with coastal anti-aliasing dilation."
     )
-    parser.add_argument("--download_dir", type=str, default=DEFAULT_DOWNLOAD_DIR)
+    parser.add_argument(
+        "--mode",
+        type=str,
+        default="diag",
+        choices=list(MODE_CONFIG.keys()),
+        help="RTOFS dataset mode to process (default: diag)",
+    )
+    parser.add_argument("--download_dir", type=str, default=None)
     parser.add_argument("--output_dir", type=str, default=DEFAULT_OUTPUT_DIR)
-    parser.add_argument("--weights_path", type=str, default=DEFAULT_WEIGHTS_PATH)
-    parser.add_argument("--mask_path", type=str, default=DEFAULT_MASK_PATH)
+    parser.add_argument("--weights_path", type=str, default=None)
+    parser.add_argument("--mask_path", type=str, default=None)
     parser.add_argument("--ocean_path", type=str, default=DEFAULT_OCEAN_PATH)
     parser.add_argument("--rebuild", type=str, default="Y", choices=["Y", "N"])
     parser.add_argument("--useDb", type=str, default="Y", choices=["Y", "N"])
+    parser.add_argument("--delete_source", type=str, default="Y", choices=["Y", "N"])
     parser.add_argument(
         "--currents_grade",
         type=str,
@@ -697,33 +701,37 @@ def creat_argparse() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = creat_argparse().parse_args()
+    mode = args.mode
+    mode_cfg = MODE_CONFIG[mode]
+
+    download_dir = args.download_dir or mode_cfg["default_download_dir"]
+    weights_path = args.weights_path or mode_cfg["default_weights_path"]
+    mask_path = args.mask_path or mode_cfg["default_mask_path"]
+    mask_source_var = mode_cfg["mask_source_var"]
+    currents_source_vars = mode_cfg["currents_source_vars"]
 
     ocean_360 = load_ocean_360(ocean_geojson_path=args.ocean_path)
 
-    conn: Optional[sqlite3.Connection] = None
-    if args.useDb == "Y":
-        conn = sqlite3.connect(args.db_path)
-
     Path(args.output_dir).mkdir(parents=True, exist_ok=True)
-    files_by_hour = collect_rtofs_files(args.download_dir)
+    files_by_hour = collect_rtofs_files(download_dir, mode)
     if not files_by_hour:
-        raise FileNotFoundError(f"처리할 RTOFS {MODE}.nc 파일이 없습니다: {args.download_dir}")
+        raise FileNotFoundError(f"처리할 RTOFS {mode}.nc 파일이 없습니다: {download_dir}")
 
-    first_hour, first_nc_file = get_first_rtofs_file(files_by_hour)
-    ref_time = get_diag_ref_time(first_nc_file, first_hour)
+    first_hour, first_nc_file = get_first_rtofs_file(files_by_hour, mode)
+    ref_time = get_rtofs_ref_time(first_nc_file, first_hour, mode)
 
     with xr.open_dataset(first_nc_file, chunks={"MT": 1}) as ds:
         output_types = list(dict.fromkeys([
-            f"{MODE}_currents"
-            if var in CURRENTS_SOURCE_VARS
-            else f"{MODE}_{ds.data_vars[var].attrs.get('standard_name', var)}"
+            f"{mode}_currents"
+            if var in currents_source_vars
+            else f"{mode}_{ds.data_vars[var].attrs.get('standard_name', var)}"
             for var in ds.data_vars
         ]))
 
     ctx_cache: Dict[Tuple[str, str], GridContext] = {}
     grid_contexts: Dict[str, GridContext] = {}
     for output_type in output_types:
-        is_scalar = output_type != f"{MODE}_currents"
+        is_scalar = output_type != f"{mode}_currents"
         grade = args.scalar_grade if is_scalar else args.currents_grade
         method = args.scalar_method if is_scalar else "nearest_s2d"
         key = (grade, method)
@@ -732,35 +740,55 @@ def main() -> None:
                 grade=grade,
                 ocean_360=ocean_360,
                 first_nc_file=first_nc_file,
-                base_weights_path=args.weights_path,
-                base_mask_path=args.mask_path,
+                mask_source_var=mask_source_var,
+                base_weights_path=weights_path,
+                base_mask_path=mask_path,
                 rebuild=args.rebuild,
                 regrid_method=method,
                 coastal_buffer_cells=args.coastal_buffer if is_scalar else 0,
             )
         grid_contexts[output_type] = ctx_cache[key]
 
-    for forecast_hour, nc_file in files_by_hour.items():
-        print(f"\n========== f{forecast_hour:03d} ({MODE}) 처리 시작 ==========")
-        try:
-            process_rtofs_file(
-                file_info=(nc_file, ref_time, forecast_hour),
-                grid_contexts=grid_contexts,
-                output_dir=args.output_dir,
-                conn=conn,
-                currents_grade=args.currents_grade,
-                scalar_grade=args.scalar_grade,
-                coastal_buffer_cells=args.coastal_buffer,
-            )
-        except Exception as error:
-            print(f"[파일 처리 오류] {nc_file}: {error}")
-        finally:
-            gc.collect()
-        print(f"========== f{forecast_hour:03d} ({MODE}) 처리 완료 ==========")
+    use_db = args.useDb == "Y"
+    conn: Optional[sqlite3.Connection] = sqlite3.connect(args.db_path) if use_db else None
+    try:
+        for forecast_hour, nc_file in files_by_hour.items():
+            batch_rows: List[Tuple] = []
+            current_rows: List[Tuple] = []
+            process_ok = False
+            inserted_ok = False
 
-    if conn:
-        if insert_payload(conn):
-            #cleanup_downloaded_files(args.download_dir, MODE)
+            print(f"========== f{forecast_hour:03d} ({mode}) 처리 시작 ==========")
+            try:
+                process_rtofs_file(
+                    file_info=(nc_file, ref_time, forecast_hour),
+                    mode=mode,
+                    currents_source_vars=currents_source_vars,
+                    grid_contexts=grid_contexts,
+                    output_dir=args.output_dir,
+                    batch_rows=batch_rows,
+                    current_rows=current_rows,
+                    use_db=use_db,
+                    currents_grade=args.currents_grade,
+                    scalar_grade=args.scalar_grade,
+                    coastal_buffer_cells=args.coastal_buffer,
+                )
+                process_ok = True
+            except Exception as error:
+                print(f"[파일 처리 오류] {nc_file}: {error}")
+            finally:
+                if use_db and conn is not None:
+                    inserted_ok = insert_payload(conn, mode, batch_rows, current_rows)
+                    batch_rows.clear()
+                    current_rows.clear()
+
+                if process_ok and (not use_db or inserted_ok) and args.delete_source == "Y":
+                    delete_source_file(nc_file)
+
+                gc.collect()
+            print(f"========== f{forecast_hour:03d} ({mode}) 처리 완료 ==========")
+    finally:
+        if conn is not None:
             conn.close()
 
 

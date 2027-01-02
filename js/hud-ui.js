@@ -27,7 +27,7 @@ const FLUX_TIMELINE_MIN_STEP = -32;
 const FLUX_TIMELINE_MAX_STEP = 32;
 
 const timelineState = {
-    step: 0,              // 현재 슬라이더 스텝 (-8 ~ +24, 중앙: 0)
+    step: 0,              // 현재 슬라이더 스텝
     lastValidStep: 0,     // 로드 실패 시 롤백할 마지막 정상 스텝
     isPlaying: false,     // 재생 여부
     timerId: null,        // setInterval 핸들
