@@ -21,10 +21,10 @@ import { setAutoRotate } from './deck-controller.js';
 let lastOnClearInspector = null;
 let navTimeZoneMode = 'utc'; // 'utc' | 'local'
 // --- 하단 중앙 타임라인 플레이어 상태 ---
-const DEFAULT_TIMELINE_MIN_STEP = -40;
-const DEFAULT_TIMELINE_MAX_STEP = 40;
-const FLUX_TIMELINE_MIN_STEP = -20;
-const FLUX_TIMELINE_MAX_STEP = 20;
+const DEFAULT_TIMELINE_MIN_STEP = -64;
+const DEFAULT_TIMELINE_MAX_STEP = 64;
+const FLUX_TIMELINE_MIN_STEP = -32;
+const FLUX_TIMELINE_MAX_STEP = 32;
 
 const timelineState = {
     step: 0,              // 현재 슬라이더 스텝 (-8 ~ +24, 중앙: 0)

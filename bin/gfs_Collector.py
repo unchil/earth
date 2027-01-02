@@ -121,7 +121,7 @@ def build_gfs_header(
 ################################################
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--maxH", type=int, default=120, help="Maximum forecast duration (default: 120)")
+    parser.add_argument("--maxH", type=int, default=192, help="Maximum forecast duration (default: 192)")
     parser.add_argument("--retry", type=int, default=3, help="Maximum number of retries (default: 3)")
     parser.add_argument("--useDb", type=str, default="Y", choices=["Y", "N"], help="Whether a database insert occurred (default: Y)")
     parser.add_argument("--type", type=str, default="all", choices=["all", "download", "decoding"], help="Processing Option (default: all)")
